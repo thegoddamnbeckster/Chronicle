@@ -14,7 +14,7 @@ public sealed record ItemScore(
     string Key, string? Variant, string DisplayName, double Value, double Scale, string Display, string? Star,
     double Normalized, int? Votes, string? Url, string Source, string PluginId, string? Attribution, IReadOnlyList<string> AlsoFrom,
     string Look = "plain", string? Label = null, string? Shape = null, string? FontFamily = null, string? TextColor = null,
-    IReadOnlyList<ScoreTier>? Tiers = null, bool HasLogo = false, int PluginDbId = 0, string? State = null);
+    IReadOnlyList<ScoreTier>? Tiers = null, bool HasLogo = false, int PluginDbId = 0, string? State = null, int? AverageOf = null);
 
 /// <summary>
 /// Collects every score the plugins hold for one item (pure; no database). Names no plugin: every presentation choice comes
@@ -86,6 +86,37 @@ public static class ItemScores
                 .Select(x => x.Score)
                 .ToList();
         }
+    }
+
+    /// <summary>
+    /// A score for a container (series, collection, work) that no plugin scored itself: for each source, the mean of what that source
+    /// says about the members, written in the source's own scale and marked <see cref="ItemScore.AverageOf"/> so the page says it is derived.
+    /// Each entry of <paramref name="members"/> is one member's own scores (<see cref="Collect"/>); a member with none is left out.
+    /// A source's score counts once per member. Votes, link and attribution are dropped, since they belong to one member, not the mean.
+    /// </summary>
+    public static IReadOnlyList<ItemScore> Average(IEnumerable<IReadOnlyList<ItemScore>> members)
+    {
+        var groups = new List<(string Key, string? Variant, List<ItemScore> Scores)>();
+        foreach (var scores in members)
+        {
+            // One member, one vote per source: its best-ranked (first) score for that key and variant.
+            foreach (var s in scores.GroupBy(x => (x.Key.ToLowerInvariant(), (x.Variant ?? "").ToLowerInvariant())).Select(g => g.First()))
+            {
+                var grp = groups.FirstOrDefault(x => Same(x.Key, s.Key) && Same(x.Variant, s.Variant));
+                if (grp.Scores is null) { grp = (s.Key, s.Variant, []); groups.Add(grp); }
+                grp.Scores.Add(s);
+            }
+        }
+        return groups.Select(g =>
+        {
+            var first = g.Scores[0];
+            var mean = g.Scores.Average(x => x.Normalized);
+            return first with
+            {
+                Value = Math.Round(mean / 100 * first.Scale, 2), Normalized = mean, Votes = null, Url = null, Attribution = null, AlsoFrom = [],
+                State = null, AverageOf = g.Scores.Count,
+            };
+        }).ToList();
     }
 
     private static void Add(List<Candidate> list, ScorePlugin plugin, int order, PluginRatingSource? decl, string key, string? variant,

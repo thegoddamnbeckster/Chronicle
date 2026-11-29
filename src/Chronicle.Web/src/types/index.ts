@@ -517,6 +517,8 @@ export interface ItemScore {
   attribution?: string | null
   /** Other plugins that reported the same measurement. */
   alsoFrom: string[]
+  /** Set when Chronicle derived this score as the mean of that many members' scores; the source did not report it for this item. */
+  averageOf?: number | null
   /** How the source's own site draws the score; absent or unknown means plain. */
   look?: 'plain' | 'star-text' | 'ring' | 'icon-percent' | 'badge' | null
   /** The name the source's site gives the score ("Tomatometer", "Metascore"). */

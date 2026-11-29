@@ -13,6 +13,35 @@ public class ItemScoresTests
 
     private static ScorePlugin Plugin(string id, params PluginRatingSource[] sources) => new(id, id.Split('.').Last(), sources);
 
+    private static IReadOnlyList<ItemScore> Member(string source, double rating)
+    {
+        var plugins = new[] { Plugin($"chronicle.plugin.{source}", Src(source, stored: 5, scale: 5)) };
+        var json = "{\"chronicle.plugin." + source + "\":{\"rating\":" + rating.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                   + ",\"extendedData\":{\"votes\":50}}}";
+        return ItemScores.Collect(json, plugins);
+    }
+
+    [Fact]
+    public void Average_IsTheMeanPerSource_InThatSourcesScale_AndSaysHowManyItCovers()
+    {
+        var avg = ItemScores.Average([Member("hc", 4.0), Member("hc", 5.0), Member("ol", 3.0), []]);
+
+        var hc = avg.Single(s => s.Key == "hc");
+        hc.Value.Should().BeApproximately(4.5, 0.001);
+        hc.Scale.Should().Be(5);
+        hc.Normalized.Should().BeApproximately(90, 0.001);
+        hc.AverageOf.Should().Be(2);
+        hc.Votes.Should().BeNull();                                 // a vote count belongs to one member
+        avg.Single(s => s.Key == "ol").AverageOf.Should().Be(1);   // a member with no scores is left out, not counted as zero
+    }
+
+    [Fact]
+    public void Average_OfNothing_IsNothing() => ItemScores.Average([[], []]).Should().BeEmpty();
+
+    [Fact]
+    public void Collect_NeverMarksAScoreAsAnAverage() =>
+        Member("hc", 4.2).Single().AverageOf.Should().BeNull();
+
     [Fact]
     public void Recorded1917Partitions_ShowImdbAndTmdbAndSimkl_InTheirOwnTerms()
     {

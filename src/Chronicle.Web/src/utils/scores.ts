@@ -36,7 +36,8 @@ export function scoreLabel(s: ItemScore): string {
   const name = s.variant ? `${s.displayName} ${s.variant}` : s.displayName
   const f = formatScore(s)
   const body = s.display === 'percent' ? `${f.value} percent` : `${f.value} out of ${formatNumber(s.scale)}`
-  return `${name} score ${body}${s.votes ? `, ${s.votes.toLocaleString('en-US')} votes` : ''}`
+  const derived = s.averageOf ? `average of ${s.averageOf} ` : ''
+  return `${name} ${derived}score ${body}${s.votes ? `, ${s.votes.toLocaleString('en-US')} votes` : ''}`
 }
 
 /** The tier a normalized 0-100 value falls in: the highest `min` not above it, else the lowest tier. Undefined when there are none. */

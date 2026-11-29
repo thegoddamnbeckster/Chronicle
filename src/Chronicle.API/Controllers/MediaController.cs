@@ -112,7 +112,6 @@ namespace Chronicle.API.Controllers
         /// <summary>The item's scores from every enabled plugin, in the saved plugin order for its type (null when none).</summary>
         private async Task<List<ItemScoreDto>?> BuildRatingsAsync(Chronicle.Core.Models.MediaItem item, CancellationToken ct)
         {
-            if (string.IsNullOrEmpty(item.MetadataJson)) return null;
             // Every enabled plugin, whether or not it declared rating_sources: a score a plugin reports in the ratings contract carries its own
             // scale and shows regardless; the declaration only adds style, and is what lets a bare `rating` show.
             var plugins = _pluginRegistry.GetLoadedPlugins()
@@ -132,10 +131,31 @@ namespace Chronicle.API.Controllers
                 catch (System.Text.Json.JsonException) { /* a malformed order only loses ordering */ }
             }
             var scores = Chronicle.Services.Scores.ItemScores.Collect(item.MetadataJson, plugins, order);
+            // A container no plugin scored (a series, collection, or a work whose editions hold the scores) shows the mean of its members' scores,
+            // marked as an average. Each member counts once: its own scores, or failing that the mean of what is beneath it.
+            if (scores.Count == 0)
+            {
+                var kids = await _context.MediaItems.AsNoTracking().Where(m => m.ParentId == item.Id)
+                    .Select(m => new { m.Id, m.MetadataJson }).Take(1000).ToListAsync(ct);
+                if (kids.Count > 0)
+                {
+                    var kidIds = kids.Select(k => k.Id).ToList();
+                    var grandkids = (await _context.MediaItems.AsNoTracking().Where(m => m.ParentId != null && kidIds.Contains(m.ParentId.Value))
+                        .Select(m => new { m.ParentId, m.MetadataJson }).Take(5000).ToListAsync(ct))
+                        .ToLookup(g => g.ParentId!.Value, g => g.MetadataJson);
+                    var members = kids.Select(k =>
+                    {
+                        var own = Chronicle.Services.Scores.ItemScores.Collect(k.MetadataJson, plugins, order);
+                        return own.Count > 0 ? own : Chronicle.Services.Scores.ItemScores.Average(
+                            grandkids[k.Id].Select(j => Chronicle.Services.Scores.ItemScores.Collect(j, plugins, order)));
+                    }).Where(s => s.Count > 0).ToList();
+                    scores = Chronicle.Services.Scores.ItemScores.Average(members);
+                }
+            }
             return scores.Count == 0 ? null : scores.Select(x => new ItemScoreDto(x.Key, x.Variant, x.DisplayName, x.Value, x.Scale, x.Display,
                 x.Star, x.Normalized, x.Votes, x.Url, x.Source, x.PluginId, x.Attribution, x.AlsoFrom,
                 x.Look, x.Label, x.Shape, x.FontFamily, x.TextColor, x.Tiers?.Select(t => new ScoreTierDto(t.Min, t.Color, t.Track, t.Icon)).ToList(),
-                x.HasLogo ? $"/api/v1/plugins/{x.PluginDbId}/rating-logo?key={Uri.EscapeDataString(x.Key)}" + (x.Variant is null ? "" : $"&variant={Uri.EscapeDataString(x.Variant)}") : null, x.State)).ToList();
+                x.HasLogo ? $"/api/v1/plugins/{x.PluginDbId}/rating-logo?key={Uri.EscapeDataString(x.Key)}" + (x.Variant is null ? "" : $"&variant={Uri.EscapeDataString(x.Variant)}") : null, x.State, x.AverageOf)).ToList();
         }
 
         [HttpGet("search")]

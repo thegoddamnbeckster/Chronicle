@@ -75,6 +75,11 @@ describe('ScoresPanel', () => {
     expect(screen.getByText('User Score')).toBeTruthy()
   })
 
+  it('names the source beside a ring, whose own caption is generic', () => {
+    const { container } = renderPanel([score({ key: 'tmdb', displayName: 'TMDB', look: 'ring', label: 'User Score', display: 'percent', value: 76, scale: 100, normalized: 76 })])
+    expect(container.querySelector('[class*="letter"]')?.textContent).toBe('T')
+  })
+
   it('draws a coloured block (square or round) holding the number for the badge look', () => {
     const tiers = [{ min: 0, color: '#FF6874' }, { min: 40, color: '#FFBD3F' }, { min: 61, color: '#00CE7A' }]
     const { container } = renderPanel([

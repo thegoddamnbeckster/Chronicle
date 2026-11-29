@@ -78,17 +78,21 @@ function Badge({ score, iconUrl }: { score: ItemScore; iconUrl?: string | null }
   const f = formatScore(score)
   const title = [
     `${score.source}, ${score.display === 'percent' ? `${f.value}%` : `${f.value}${f.suffix}`}`,
+    score.averageOf ? `Average of ${score.averageOf} items' scores, worked out by Chronicle` : null,
     score.votes ? `${score.votes.toLocaleString('en-US')} votes` : null,
     score.alsoFrom.length ? `Also reported by ${score.alsoFrom.join(', ')}` : null,
   ].filter(Boolean).join(' · ')
   const look = score.look ?? 'plain'
   const tier = tierFor(score.tiers, score.normalized)
-  const votes = score.votes ? <span className={styles.votes}>{formatVotes(score.votes)}</span> : null
+  // A derived mean says so (and how many it covers) in place of a vote count, which belongs to one member.
+  const votes = score.averageOf ? <span className={styles.votes}>avg of {score.averageOf}</span>
+    : score.votes ? <span className={styles.votes}>{formatVotes(score.votes)}</span> : null
   const caption = score.label ?? score.variant
 
   let main: React.ReactNode
   if (look === 'ring') {
-    main = (<><Ring percent={score.normalized} tier={tier} text={f.value} unit={score.display === 'percent' ? '%' : f.suffix} />{caption ? <span className={styles.caption}>{caption}</span> : null}{votes}</>)
+    // The ring is a bare number with a generic caption ("User Score"), so it carries the source's mark to say whose score it is.
+    main = (<><Mark score={score} iconUrl={iconUrl} /><Ring percent={score.normalized} tier={tier} text={f.value} unit={score.display === 'percent' ? '%' : f.suffix} />{caption ? <span className={styles.caption}>{caption}</span> : null}{votes}</>)
   } else if (look === 'badge') {
     main = (
       <>
