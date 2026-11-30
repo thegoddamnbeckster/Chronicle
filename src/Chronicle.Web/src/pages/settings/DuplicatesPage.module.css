@@ -257,6 +257,11 @@
     grid-template-columns: 1fr;
   }
 
+  .idBadge {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
   .vs {
     padding: 6px 0;
     border-left: none;

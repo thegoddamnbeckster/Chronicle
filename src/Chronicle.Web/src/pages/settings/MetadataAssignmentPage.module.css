@@ -54,8 +54,8 @@
 .defaultBoxLeft {
   display: flex;
   flex-direction: column;
-  flex-shrink: 0;
-  min-width: 130px;
+  flex-shrink: 1;
+  min-width: min(130px, 100%);
 }
 
 .defaultBoxLabel {
@@ -120,7 +120,7 @@
 }
 .row:last-child { border-bottom: none; }
 .colField { font-weight: 500; font-size: 0.88rem; }
-.colPlugins { display: flex; align-items: center; }
+.colPlugins { display: flex; align-items: center; min-width: 0; }
 
 /* ── Chip row ─────────────────────────────────────────────────────────────── */
 
@@ -192,4 +192,9 @@
   color: var(--text-muted);
   margin-right: 6px;
   flex-shrink: 0;
+}
+
+/* Phone: a field's name goes above its plugin chips, which then have the full width to wrap in. */
+@media (max-width: 768px) {
+  .tableHead, .row { grid-template-columns: 1fr; row-gap: 6px; }
 }

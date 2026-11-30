@@ -589,3 +589,10 @@
   color: var(--accent);
   font-weight: 600;
 }
+
+/* Phone: a setting's control goes under its description, and a text box fits the screen. */
+@media (max-width: 768px) {
+  .settingRow { flex-wrap: wrap; }
+  .settingControl { flex-shrink: 1; min-width: 0; max-width: 100%; }
+  .textInput { width: 100%; min-width: 0; }
+}

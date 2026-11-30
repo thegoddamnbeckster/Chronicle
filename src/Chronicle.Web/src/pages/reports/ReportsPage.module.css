@@ -1,4 +1,4 @@
-.page { max-width: 1100px; }
+.page { width: 100%; }
 
 .heading {
   font-size: 22px;
@@ -96,7 +96,7 @@
   background: var(--bg-secondary);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  overflow: hidden;
+  overflow-x: auto;
   margin-bottom: 36px;
 }
 

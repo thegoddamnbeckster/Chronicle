@@ -1,4 +1,4 @@
-.page { padding: 2rem; max-width: 820px; color: var(--text-primary); }
+.page { padding: 2rem; color: var(--text-primary); }
 .title { font-size: 1.6rem; font-weight: 600; margin: 0 0 0.5rem; }
 .lead { color: var(--text-muted); margin: 0 0 1.5rem; line-height: 1.5; }
 .section { margin: 0 0 2rem; }

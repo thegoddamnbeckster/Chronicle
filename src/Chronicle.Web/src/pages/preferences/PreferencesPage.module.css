@@ -1,6 +1,4 @@
-.page {
-  max-width: 700px;
-}
+.page { width: 100%; }
 
 .title {
   font-size: 1.5rem;

@@ -1,4 +1,4 @@
-.page { max-width: 900px; }
+.page { width: 100%; }
 
 .heading {
   font-size: 22px;
