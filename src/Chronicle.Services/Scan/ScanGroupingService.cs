@@ -58,7 +58,7 @@ namespace Chronicle.Services.Scan
             // Parallel pass: tag extraction is a pure, per-file disk read
             // reads with no shared state, and dominate scan time on large libraries (thousands
             // of files scanned one at a time was the actual bottleneck, not directory listing).
-            System.Threading.Tasks.Parallel.For(0, pathList.Count, i =>
+            ScanFileReads.ForEach(pathList.Count, i =>
             {
                 var path = pathList[i];
                 var ext = Path.GetExtension(path);
