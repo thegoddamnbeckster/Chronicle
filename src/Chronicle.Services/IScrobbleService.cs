@@ -35,7 +35,11 @@ namespace Chronicle.Services
         /// <summary>Fallback name only, used solely when Chronicle has to create a new
         /// episode item (no existing one found at that season/episode number) -- never
         /// overwrites a real title an existing episode already has.</summary>
-        string? EpisodeTitle = null
+        string? EpisodeTitle = null,
+        /// <summary>The progress (1-100) at which the reporting client counts a play as
+        /// watched: each scrobbler has its own setting. Null means the client sent none, so
+        /// the server-wide "Counts as watched at" tunable applies.</summary>
+        double? WatchedPercent = null
     );
 
     public record ScrobbleResult(

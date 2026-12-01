@@ -18,7 +18,10 @@ namespace Chronicle.API.DTOs
         /// just the show. See ScrobbleRequest's own doc for why.</summary>
         int? Season = null,
         int? Episode = null,
-        string? EpisodeTitle = null
+        string? EpisodeTitle = null,
+        /// <summary>The reporting client's own "watched" setting. Omit to use the
+        /// server-wide "Counts as watched at" value.</summary>
+        [Range(1, 100)] double? WatchedPercent = null
     );
 
     public record ScrobbleResponseDto(

@@ -79,6 +79,42 @@ namespace Chronicle.Tests.Integration
             doc.GetProperty("data").GetProperty("markedAsWatched").GetBoolean().Should().BeTrue();
         }
 
+        [Theory]
+        [InlineData(90.0, 98.0, false)]
+        [InlineData(98.5, 98.0, true)]
+        public async Task Scrobble_WithWatchedPercent_JudgedByIt(double progress, double own, bool watched)
+        {
+            var (client, mediaId) = await SetupAsync();
+
+            var response = await client.PostAsJsonAsync("/api/v1/scrobble", new
+            {
+                mediaItemId = mediaId,
+                progressPercent = progress,
+                watchedPercent = own
+            });
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
+            doc.GetProperty("data").GetProperty("markedAsWatched").GetBoolean().Should().Be(watched);
+        }
+
+        [Theory]
+        [InlineData(0.0)]
+        [InlineData(101.0)]
+        public async Task Scrobble_WatchedPercentOutOfRange_Returns400(double own)
+        {
+            var (client, mediaId) = await SetupAsync();
+
+            var response = await client.PostAsJsonAsync("/api/v1/scrobble", new
+            {
+                mediaItemId = mediaId,
+                progressPercent = 50.0,
+                watchedPercent = own
+            });
+
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        }
+
         [Fact]
         public async Task Scrobble_WithoutToken_Returns401()
         {

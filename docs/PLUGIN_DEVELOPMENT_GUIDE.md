@@ -21,6 +21,9 @@ context at start. One plugin implements one (occasionally more) of these interfa
 | `IThemePlugin` | add colour themes |
 | `IPluginTask` | run scheduled work (declared in the manifest's `background_tasks`) |
 
+Something that watches a player and tells Chronicle what was watched (a **scrobbler**) is **not** a plugin: it is a separate
+program that calls Chronicle's HTTP API. See [Scrobblers](#scrobblers-clients-that-report-playback) at the end.
+
 Plugins are **stateless**: keep nothing between calls except what `Configure` gave you. Anything that must persist goes in
 Chronicle's database (through the settings the plugin declares) rather than in files you write yourself.
 
@@ -364,3 +367,84 @@ If you only want the plugin for yourself, skip steps 3-5 and use `plugins.allow_
 - [ ] A rate-limited or slow plugin is `EnrichOnly`, the interactive search gets 4 seconds
 - [ ] Works with no other plugin installed: ids from other sources are optional, kind-checked, and a test runs with none
 - [ ] Nothing placed under `ExtendedData.ids` unless a plugin accepts that exact form for that kind of item
+
+## Scrobblers: clients that report playback
+
+A scrobbler runs next to the player (a Kodi add-on, a TV app) and uses only the HTTP API. Nothing is installed in
+Chronicle. Every reply is the usual envelope, `{ success, data, error: { code, message }, pagination }`.
+
+### Pairing
+
+A scrobbler never keeps a password. It ends up with its own API key, sent as `X-API-Key`.
+
+1. `POST /api/v1/auth/device` with `{ "deviceName": "..." }` (100 characters at most) returns `code`, `displayCode` and
+   `verificationUrl`.
+2. The user approves it in a browser (QR code or the address). A device that cannot send anyone to a browser can instead
+   ask for the user name and password, call `POST /api/v1/auth/login`, approve its own code with
+   `POST /api/v1/auth/device/{code}/approve` (the session token as `Bearer`; an API key is refused), and end that session
+   with `POST /api/v1/auth/logout` whether or not approval worked.
+3. `GET /api/v1/auth/device/{code}/poll` until `status` is `approved`. The `apiKey` comes **once**: store it, in the
+   platform's secure store if there is one, before doing anything else.
+4. Check it with `GET /api/v1/users/me`.
+
+Pairing is limited per address (by default 10 starts an hour and 20 unknown codes per 15 minutes). On 429 honour
+`Retry-After`.
+
+Offer the QR code first: `GET /api/v1/auth/device/{code}/qr` is a PNG of the `verificationUrl`. Show it with the code,
+the address and the time left (`expiresInSeconds`), and say plainly when the device is connected.
+
+### The server address
+
+* Use the address as typed. Do not add the API port to it: Chronicle is often behind an ordinary web address or on its
+  web port (8888), where port 7979 is not reachable.
+* `verificationUrl` is built from the address the client used. Pair through one that serves the web page: the API port
+  on its own answers the API, but `/a/{code}` there is a 404.
+* `GET /api/health` (no key) answers `{ "status", "timestamp" }` and is enough to tell whether an address is Chronicle.
+  A TV client can try a few conventional local names and spare the user any typing.
+* On a TV, do not rely on the system keyboard: it may be handed to a phone remote app. Draw your own for any fallback
+  typing, and make the focused key obvious.
+
+### Reporting
+
+`POST /api/v1/scrobble`:
+
+```json
+{ "title": "Show name", "mediaType": "episode", "season": 3, "episode": 1, "episodeTitle": "Name",
+  "progressPercent": 29.1, "deviceName": "Living room TV" }
+```
+
+* For an episode, `title` is the **show**; season, episode and the episode's name go in their own fields. For a film,
+  `mediaType` is `movie`, with `year` if you know it. Send `externalIds` if the player has them.
+* **An item Chronicle cannot match is created.** A wrong or half-read title leaves junk in the library, so send nothing
+  when you are not sure what is playing, or how far through it is.
+* **Each scrobbler has its own "watched" setting.** Offer it in the client and send it as `watchedPercent` (1 to 100)
+  on every report, queued ones included. Chronicle marks the item watched when `progressPercent` reaches it. A report
+  without `watchedPercent` is judged by the server's "Counts as watched at" value (`tuning.scrobble.watched_percent`,
+  80 unless changed). Current defaults: Kodi 80, Netflix 90, Audiobookshelf 98.
+* **Pace**, as the Kodi scrobbler does: every 30 seconds while playing, sooner on a jump of 5%, never closer than 15
+  seconds, a last report when playback ends or is left, nothing while it stays paused (one report of
+  where it was paused is fine, and the Netflix TV app sends it). When playback resumes part-way, do not send an opening
+  report.
+* "Now playing" is inferred from recent events; there is no start or stop call.
+* `deviceName` is what the Now playing card and history show. A client that reports one app on a device adds it to the
+  name (`Living room TV · Netflix`).
+
+### Queued and replayed reports
+
+* A live report has **no `timestamp`**; Chronicle uses its own clock.
+* A report sent later carries the time it happened, in UTC. Work it out from the `Date` header of a Chronicle reply minus
+  the time that has passed: device clocks are often wrong.
+* Keep that timestamp the same on every retry. Chronicle treats the same user, item and timestamp as one event.
+* Never give two different items the same timestamp: Chronicle takes that as a bulk import gone wrong and does not mark
+  the item watched. A timestamp at or before the user's reset of an item is ignored.
+* 401: stop, keep the queue, tell the user the device is no longer registered. 429: wait. Other 4xx except 408: drop that
+  report. 5xx or no answer: back off and retry. Cap the queue, and drop in-between progress before a completion.
+
+### Before you trust a player
+
+* Record what the real player gives you (positions, states, titles) and replay those recordings through your code.
+  Recordings are someone's viewing history: keep them out of Git.
+* A position can be left over from the previous item, read zero, then jump to the resume point. It can also reset to zero
+  as the user leaves. Reporting any of those moves the user's progress wrongly.
+* A "loading" signal does not always mean a new item: some players raise it during a seek.
+* Do not write titles or secrets to logs.

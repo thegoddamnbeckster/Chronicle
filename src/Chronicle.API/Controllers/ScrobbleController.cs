@@ -44,7 +44,8 @@ namespace Chronicle.API.Controllers
                     request.MediaType,
                     request.Season,
                     request.Episode,
-                    request.EpisodeTitle
+                    request.EpisodeTitle,
+                    request.WatchedPercent
                 ), HttpContext.RequestAborted);
 
                 return Ok(ApiResponse<ScrobbleResponseDto>.Ok(new ScrobbleResponseDto(

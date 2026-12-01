@@ -29,7 +29,9 @@ namespace Chronicle.Services
             if (!mediaItemExists)
                 throw new MediaNotFoundException(mediaItemId);
 
-            var markedAsWatched = request.ProgressPercent >= WatchedThreshold;
+            // Each scrobbler has its own "watched" setting and sends it with the report; one that
+            // sends none is judged by the server-wide value.
+            var markedAsWatched = request.ProgressPercent >= (request.WatchedPercent ?? WatchedThreshold);
             var timestamp = request.Timestamp ?? DateTime.UtcNow;
 
             // Confirmed live (2026-09-21): a client-side reconciliation feature (Chronicle_

@@ -134,7 +134,7 @@ Automatic tracking from media players.
 - **Pause** - Paused
 - **Resume** - Resumed from pause
 - **Stop** - Stopped playback
-- **Complete** - Finished (>80% watched)
+- **Complete** - Finished (reached the reporting scrobbler's watched setting, else 80%)
 
 **Smart Detection:**
 - Identifies media by filename/metadata

@@ -13,7 +13,7 @@ namespace Chronicle.Core.Models
         /// <summary>Source device or app (e.g. "Kodi Living Room").</summary>
         public string? DeviceName { get; set; }
 
-        /// <summary>Whether this event triggered a "watched" mark (progress >= 80%).</summary>
+        /// <summary>Whether this event triggered a "watched" mark (progress reached the reporting client's setting, or the server's if it sent none).</summary>
         public bool MarkedAsWatched { get; set; } = false;
 
         /// <summary>

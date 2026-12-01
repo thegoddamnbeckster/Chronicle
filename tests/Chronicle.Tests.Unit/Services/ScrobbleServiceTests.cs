@@ -73,6 +73,44 @@ namespace Chronicle.Tests.Unit.Services
             result.MarkedAsWatched.Should().BeFalse();
         }
 
+        [Theory]
+        [InlineData(85.0, 90.0, false)]   // below the client's setting, although past the server's 80
+        [InlineData(90.0, 90.0, true)]    // reaching it counts
+        [InlineData(97.9, 98.0, false)]
+        [InlineData(60.0, 50.0, true)]    // a client may also count earlier than the server does
+        public async Task ScrobbleAsync_ClientSendsWatchedPercent_ItDecides(double progress, double own, bool watched)
+        {
+            var result = await _service.ScrobbleAsync(1,
+                new ScrobbleRequest(1, progress, null, "Netflix", WatchedPercent: own));
+
+            result.MarkedAsWatched.Should().Be(watched);
+            result.Event.MarkedAsWatched.Should().Be(watched);
+        }
+
+        [Fact]
+        public async Task ScrobbleAsync_BelowClientWatchedPercent_KeepsResumePosition()
+        {
+            await _service.ScrobbleAsync(1, new ScrobbleRequest(1, 85.0, null, "Netflix", WatchedPercent: 90));
+
+            var entry = await _context.UserLibraries.SingleAsync(l => l.UserId == 1 && l.MediaItemId == 1);
+            entry.Status.Should().Be(LibraryStatus.Watching);
+            entry.ResumePositionPercent.Should().Be(85.0);
+        }
+
+        [Fact]
+        public async Task ScrobbleAsync_NoClientWatchedPercent_UsesServerSetting()
+        {
+            Tunables.LoadForCurrentContext([new(Tunables.WatchedPercent.Key, "95")]);
+
+            var withoutOwn = await _service.ScrobbleAsync(1,
+                new ScrobbleRequest(1, 90.0, DateTime.UtcNow.AddMinutes(-2), "Other"));
+            var withOwn = await _service.ScrobbleAsync(1,
+                new ScrobbleRequest(1, 90.0, DateTime.UtcNow, "Netflix", WatchedPercent: 90));
+
+            withoutOwn.MarkedAsWatched.Should().BeFalse();
+            withOwn.MarkedAsWatched.Should().BeTrue();
+        }
+
         // ScrobbleAsync_CrossingWatchedThreshold_PushesToKodi and
         // ScrobbleAsync_OrdinaryProgressUpdate_DoesNotPushToKodi, which used to live here, tested
         // the NFO-push-on-watch behavior -- removed 2026-09-13 along with NfoPushService/

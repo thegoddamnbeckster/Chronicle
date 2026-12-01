@@ -19,7 +19,7 @@ public static class Tunables
 
     public static readonly TunableDefinition WatchedPercent = new(
         "tuning.scrobble.watched_percent", "Playback tracking", "Counts as watched at",
-        "A play that reaches this much of the item is marked watched; less than this is saved as a resume position.",
+        "A play that reaches this much of the item is marked watched; less than this is saved as a resume position. A scrobbler that sends its own setting is judged by that instead.",
         80, 1, 100, "%");
 
     public static readonly TunableDefinition ActiveSessionSeconds = new(
