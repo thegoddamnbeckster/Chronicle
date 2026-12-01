@@ -941,6 +941,38 @@ public class MetadataEnrichmentServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task EnrichPendingAsync_AProviderOutOfRequestsUntilTomorrow_IsWaitedForInFull_AndTheRunFinishesTheQueue()
+    {
+        // A daily quota that runs out mid-morning is back at midnight, sixteen hours on: longer than the twelve-hour outage allowance.
+        // That is not an outage. The queue pauses the whole time the provider asked for and then finishes every item in the same run.
+        var rows = new List<MediaItemEnrichment>();
+        foreach (var name in new[] { "One", "Two", "Three", "Four" })
+            rows.Add((await SeedItemWithStatus(null, EnrichmentStatus.Pending, name: name)).Item2);
+        MusicSearchProvider((c, n) => _waits.Count == 0 ? throw RateLimited(TimeSpan.FromHours(16)) : Found(c.Name));
+
+        await _svc.EnrichPendingAsync("chronicle.plugin.musicbrainz");
+
+        foreach (var r in rows)
+            (await _db.MediaEnrichments.FindAsync(r.Id))!.Status.Should().Be(EnrichmentStatus.Completed);
+        _waits.Aggregate(TimeSpan.Zero, (a, b) => a + b).Should().BeGreaterThanOrEqualTo(TimeSpan.FromHours(15.9));
+    }
+
+    [Fact]
+    public async Task EnrichPendingAsync_AProviderThatRefusesForDaysOnEnd_EndsTheRun_NotWaitedForForever()
+    {
+        // Out of requests is waited out however long a day takes; a provider that still has not answered once after a week is not
+        // out of requests, it is broken (a revoked key, say), and the run ends so the schedule and the notices can take over.
+        for (var i = 0; i < 4; i++) await SeedItemWithStatus(null, EnrichmentStatus.Pending, name: "Item " + i);
+        MusicSearchProvider((c, n) => throw RateLimited(TimeSpan.FromHours(20)));
+
+        var run = _svc.EnrichPendingAsync("chronicle.plugin.musicbrainz");
+        (await Task.WhenAny(run, Task.Delay(TimeSpan.FromSeconds(30)))).Should().BeSameAs(run);
+        await run;
+
+        _waits.Aggregate(TimeSpan.Zero, (a, b) => a + b).Should().BeGreaterThanOrEqualTo(TimeSpan.FromDays(7));
+    }
+
+    [Fact]
     public async Task EnrichPendingAsync_AProblemItemThatFailsOutright_DoesNotStopTheNextOne()
     {
         // An ordinary per-item failure: marked Failed (a retry spent), and the queue goes on to the next item.

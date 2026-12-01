@@ -48,6 +48,8 @@ public class MetadataEnrichmentService(
         private readonly HashSet<int> _pausedRows = [];
         private bool _answeredSincePromote;
         public TimeSpan OutageWaited;
+        public TimeSpan QuotaWaited;     // waits the provider itself asked for, since it last answered
+        public TimeSpan LastWait;        // the wait WaitForRecoveryAsync just took
         public int Waits;
 
         public bool IsSkipped(int rowId) { lock (_lock) return _skipped.Contains(rowId); }
@@ -120,6 +122,7 @@ public class MetadataEnrichmentService(
                 _pausedRows.Clear();
                 _answeredSincePromote = true;
                 OutageWaited = TimeSpan.Zero;
+                QuotaWaited = TimeSpan.Zero;
                 Waits = 0;
             }
         }
@@ -148,33 +151,51 @@ public class MetadataEnrichmentService(
     }
 
     /// <summary>The longest a provider's own "try again after" is believed: past this the plain backoff and the outage allowance take over.</summary>
-    private static readonly TimeSpan LongestRetryAfter = TimeSpan.FromHours(2);
+    private static readonly TimeSpan LongestRetryAfter = TimeSpan.FromHours(26);
+
+    /// <summary>
+    /// A provider that says how long to wait (a daily request allowance that has run out, a rate limit) is not down, it is out of requests.
+    /// Those waits are taken in full and do not count toward the outage allowance; the run carries on the moment the provider is ready.
+    /// Only a provider that has refused every request for this long, without one answer in between, ends the run (a revoked key, say).
+    /// </summary>
+    private static readonly TimeSpan QuotaPauseAllowance = TimeSpan.FromDays(7);
 
     /// <summary>
     /// The queue never stops because a provider did: it waits (a minute, then doubling, no single wait over fifteen minutes, or as long as
     /// the provider itself asked for) and carries on from where it was. A run can take days and that is fine; it ends when nothing is
-    /// pending. Only a provider silent for the whole outage allowance (twelve hours without one answer) ends the run, and the schedule
-    /// starts the next one, so nothing is lost. Returns false when the allowance is used up.
+    /// pending. A provider that is silent without saying why ends the run only after the whole outage allowance (twelve hours without
+    /// one answer) and the schedule starts the next one, so nothing is lost; a provider that said how long it needs (its daily quota
+    /// is used up) is waited for the whole time instead, however long, and never counts as an outage. Returns false when the
+    /// relevant allowance is used up.
     /// </summary>
     private async Task<bool> WaitForRecoveryAsync(string pluginId, string why, PassState st, CancellationToken ct, TimeSpan? retryAfter = null)
     {
         var allowance = Tunables.Hours(Tunables.EnrichmentOutageHours);
-        if (st.OutageWaited >= allowance)
+        var providerAsked = retryAfter is { } a && a > TimeSpan.Zero;
+        st.LastWait = TimeSpan.Zero;
+
+        if (providerAsked ? st.QuotaWaited >= QuotaPauseAllowance : st.OutageWaited >= allowance)
         {
             logger.LogWarning(
                 "EnrichPendingAsync: ending this run for plugin {PluginId} after waiting {Waited} without an answer ({Why}); the next scheduled run carries on with what is still pending",
-                pluginId, st.OutageWaited, why);
+                pluginId, providerAsked ? st.QuotaWaited : st.OutageWaited, why);
             return false;
         }
 
         var wait = NextBackoff(st);
         if (retryAfter is { } asked && asked > wait) wait = asked > LongestRetryAfter ? LongestRetryAfter : asked;   // never less than the provider asked
-        st.Waits++;
-        st.OutageWaited += wait;
+        if (providerAsked) st.QuotaWaited += wait;
+        else { st.Waits++; st.OutageWaited += wait; }
+        st.LastWait = wait;
 
-        logger.LogInformation(
-            "EnrichPendingAsync: plugin {PluginId} is held up ({Why}); waiting {Wait}, then carrying on with the queue (waited {Waited} so far; this run gives up only after {Allowance})",
-            pluginId, why, wait, st.OutageWaited, allowance);
+        if (providerAsked)
+            logger.LogInformation(
+                "EnrichPendingAsync: plugin {PluginId} is out of requests ({Why}); pausing {Wait} until the provider is ready, then carrying on with the queue",
+                pluginId, why, wait);
+        else
+            logger.LogInformation(
+                "EnrichPendingAsync: plugin {PluginId} is held up ({Why}); waiting {Wait}, then carrying on with the queue (waited {Waited} so far; this run gives up only after {Allowance})",
+                pluginId, why, wait, st.OutageWaited, allowance);
         await _pauseDelay(wait, ct);
         return true;
     }
@@ -558,10 +579,9 @@ public class MetadataEnrichmentService(
                     var waited = TimeSpan.Zero;
                     if (hold > TimeSpan.Zero || !st.AnsweredSincePromote)
                     {
-                        var before = st.OutageWaited;
                         if (!await WaitForRecoveryAsync(pluginId, "the items left are being held up", st, ct, hold > TimeSpan.Zero ? hold : null))
                             break;
-                        waited = st.OutageWaited - before;
+                        waited = st.LastWait;
                     }
                     st.PromoteDeferred(waited);
                     continue;
@@ -707,6 +727,8 @@ public class MetadataEnrichmentService(
                 var gate = new SemaphoreSlim(itemConcurrency);
                 var providerPaused = false;
                 var succeededInPass = false;
+                TimeSpan? providerAsked = null;     // the longest "try again after" any worker was given this pass
+                var pauseLock = new object();
                 var tasks = rows.Select(async row =>
                 {
                     await gate.WaitAsync(ct);
@@ -732,13 +754,15 @@ public class MetadataEnrichmentService(
                         succeededInPass = true;
                     }
                     catch (OperationCanceledException) { throw; }
-                    catch (ProviderUnavailableException)
+                    catch (ProviderUnavailableException held)
                     {
                         // Benign race if more than one concurrent worker hits this in the same instant: they agree on the outcome.
                         // The item goes to the back of the queue; whether it is the item or the connection is decided after the pass.
                         providerPaused = true;
                         st.AddPausedRow(row.Id);
-                        st.Defer(row.Id);
+                        st.Defer(row.Id, held.RetryAfter);
+                        if (held.RetryAfter is { } asked)
+                            lock (pauseLock) providerAsked = providerAsked is { } soFar && soFar >= asked ? soFar : asked;   // the longest ask
                     }
                     catch (Exception ex)
                     {
@@ -759,7 +783,7 @@ public class MetadataEnrichmentService(
 
                 if (succeededInPass) st.NoteSuccess();
                 else if (providerPaused && st.PausedRowCount >= ItemsThatMeanTheConnection &&
-                         !await WaitForRecoveryAsync(pluginId, "the provider is rate-limited or unreachable", st, ct))
+                         !await WaitForRecoveryAsync(pluginId, "the provider is rate-limited or unreachable", st, ct, providerAsked))
                     providerUnavailable = true;
             }
 

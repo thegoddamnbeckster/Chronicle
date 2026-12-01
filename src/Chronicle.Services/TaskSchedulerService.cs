@@ -167,6 +167,10 @@ public sealed class TaskSchedulerService : BackgroundService, ITaskSchedulerServ
     /// Chronicle starts was cut off by a restart or a crash.</summary>
     internal const string RunningTasksSettingKey = "scheduler.running_tasks";
 
+    /// <summary>How long after startup the tasks that a restart cut off are started again (the rest of startup, and the people
+    /// restarting to test something, get the machine to themselves first). A task that was not running keeps to its schedule.</summary>
+    internal static readonly TimeSpan ResumeAfter = TimeSpan.FromMinutes(5);
+
     /// <summary>The plugin tasks worth picking up again after a restart: a fetch or a sync that was cut off part-way.</summary>
     internal static bool IsResumable(string taskId, string? pluginId)
     {
@@ -233,7 +237,7 @@ public sealed class TaskSchedulerService : BackgroundService, ITaskSchedulerServ
         {
             try
             {
-                await Task.Delay(TimeSpan.FromSeconds(30), ct);
+                await Task.Delay(ResumeAfter, ct);
                 foreach (var id in interrupted)
                 {
                     _log.Information("TaskScheduler: resuming '{TaskId}', which was running when Chronicle last stopped", id);

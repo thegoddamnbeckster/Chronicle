@@ -884,4 +884,12 @@ public class TaskSchedulerServiceTests
         row.LastErrorMessage.Should().Be("Something broke.");
         svc.IsRunning("failing_task").Should().BeFalse();
     }
+
+    [Fact]
+    public void TasksCutOffByARestart_AreResumedFiveMinutesAfterStartup()
+    {
+        // Long enough for startup (and a quick restart to test something) to settle before heavy work begins again; a task that was
+        // not running is untouched and keeps to its schedule.
+        TaskSchedulerService.ResumeAfter.Should().Be(TimeSpan.FromMinutes(5));
+    }
 }
