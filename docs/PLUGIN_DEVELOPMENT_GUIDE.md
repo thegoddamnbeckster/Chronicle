@@ -215,6 +215,13 @@ Things worth knowing:
   `HttpRequestException` with no status code pauses the pass without penalty. The host's call guard also gives every call 25
   seconds and reads a timeout as "no result". Before writing any error handling, read section 6a of
   [PLUGIN_NEW_TYPE_CHECKLIST.md](PLUGIN_NEW_TYPE_CHECKLIST.md), which lays out the host's behaviour per caller.
+* **Needing a person.** `PluginCallContext.IsPersonStarted` is true only for work a person has just asked for (Run on a
+  task, Refresh on an item); never ask for someone at the screen otherwise. When no further item can be worked on for a
+  reason that is not the item's (nobody there, or they declined), throw `PluginRunStoppedException`: the run ends, the items
+  stay as they were, and the person who started it sees the message. Declare `call_timeout_seconds` in the manifest if a
+  call can wait on a person.
+* **Holding something open.** An instance that starts a process or keeps a file open should implement `IDisposable`: Chronicle
+  disposes it when the plugin is disabled, removed or updated, before the plugin's folder is touched.
 * **Respect `CancellationToken`**, and use one long-lived `HttpClient` (not one per call). Be polite to the service:
   honour its rate limits; Chronicle may call you thousands of times on a first import.
 * **Log through `Microsoft.Extensions.Logging`.** Each plugin gets its own log file. Never log secrets.

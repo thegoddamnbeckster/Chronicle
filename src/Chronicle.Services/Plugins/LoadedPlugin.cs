@@ -66,6 +66,19 @@ public sealed class LoadedPlugin : IDisposable
         MediaLocators = mediaLocators ?? [];
     }
 
+    /// <summary>Disposes every instance that holds something open (a helper process with files in the plugin's folder), so the folder can
+    /// be replaced or removed. For a plugin being taken out only: a reload leaves the old instances to finish what they are doing.</summary>
+    public void ReleaseInstances(Action<Exception> onError)
+    {
+        var instances = MetadataProviders.Cast<object>().Concat(WidgetPlugins).Concat(ImportProviders).Concat(ReportPlugins)
+            .Concat(FileScannerPlugins).Concat(ThemePlugins).Concat(PluginTasks).Concat(MediaLocators);
+        foreach (var instance in instances.OfType<IDisposable>().Distinct(ReferenceEqualityComparer.Instance).Cast<IDisposable>().ToList())
+        {
+            try { instance.Dispose(); }
+            catch (Exception ex) { onError(ex); }
+        }
+    }
+
     /// <summary>Unloads the plugin's <see cref="AssemblyLoadContext"/>.</summary>
     public void Dispose() => LoadContext.Unload();
 }

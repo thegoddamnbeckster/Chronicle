@@ -34,7 +34,7 @@ export default function AuthFailureBanner() {
           </svg>
         </div>
 
-        <h2 id="auth-fail-title" className={styles.title}>Plugin Authentication Failed</h2>
+        <h2 id="auth-fail-title" className={styles.title}>Plugin Sign-in Failed</h2>
 
         <p className={styles.body}>
           <strong>{f.pluginName}</strong> could not log in to its upstream service.
@@ -44,8 +44,7 @@ export default function AuthFailureBanner() {
         </p>
 
         <p className={styles.detail}>
-          Chronicle attempted to re-authenticate automatically, but the login failed.
-          Please update the credentials in <strong>{f.pluginName}</strong>&rsquo;s settings.
+          {f.message || <>Check the sign-in details in <strong>{f.pluginName}</strong>&rsquo;s settings.</>}
         </p>
 
         <div className={styles.footer}>

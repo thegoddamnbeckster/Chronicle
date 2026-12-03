@@ -162,6 +162,14 @@ if ($Token) {
 Write-Host "Copying files to $($p.OutDir)..." -ForegroundColor Cyan
 New-Item -ItemType Directory -Path $p.OutDir -Force | Out-Null
 
+# A plugin with a helper program of its own ships it in a "browser" folder beside its DLL.
+$srcHelper = Join-Path $srcDir "browser"
+if (Test-Path $srcHelper) {
+    $dstHelper = Join-Path $p.OutDir "browser"
+    if (Test-Path $dstHelper) { Remove-Item $dstHelper -Recurse -Force }
+    Copy-Item -Path $srcHelper -Destination $dstHelper -Recurse -Force
+}
+
 # Extra dependency DLLs (e.g. HtmlAgilityPack)
 Get-ChildItem $srcDir -Filter "*.dll" | Where-Object {
     $_.Name -ne $p.DllName -and

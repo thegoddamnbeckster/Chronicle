@@ -156,6 +156,7 @@ public class FileScanController : ControllerBase
 
         try
         {
+            using var person = Chronicle.Plugins.PluginCallContext.BeginPersonStarted();
             var item = await _scanService.AddFromSearchAsync(dto.ExternalId, dto.MediaTypeId, userId, ct,
                 dto.ContributingExternalIds?.Select(x => new ContributingExternalId(x.Source, x.ExternalId)).ToList(),
                 dto.Source);
@@ -174,6 +175,10 @@ public class FileScanController : ControllerBase
 
             QueueDescendants(item.Id, userId);
             return Ok(ApiResponse<MediaItemDto>.Ok(itemDto));
+        }
+        catch (Chronicle.Plugins.PluginRunStoppedException ex)
+        {
+            return Conflict(ApiResponse<MediaItemDto>.Fail("PLUGIN_RUN_STOPPED", ex.Message));
         }
         catch (InvalidOperationException ex)
         {

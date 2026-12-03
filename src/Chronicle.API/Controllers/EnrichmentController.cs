@@ -27,11 +27,17 @@ public class EnrichmentController(
     [Authorize(Roles = "Admin")]
     public IActionResult RunEnrichment(string pluginId)
     {
+        using var person = Chronicle.Plugins.PluginCallContext.BeginPersonStarted();
         _ = Task.Run(async () =>
         {
             await using var scope = scopeFactory.CreateAsyncScope();
             var svc = scope.ServiceProvider.GetRequiredService<IMetadataEnrichmentService>();
-            await svc.EnrichPendingAsync(pluginId, CancellationToken.None);
+            try { await svc.EnrichPendingAsync(pluginId, CancellationToken.None); }
+            catch (Chronicle.Plugins.PluginRunStoppedException ex)
+            {
+                // Nobody is waiting on this request any more: the log is where the reason is kept.
+                Serilog.Log.ForContext<EnrichmentController>().Warning("Enrichment run for {PluginId} stopped: {Message}", ex.PluginId, ex.Message);
+            }
         });
         return Accepted(new { success = true, message = $"Enrichment started for {pluginId}" });
     }

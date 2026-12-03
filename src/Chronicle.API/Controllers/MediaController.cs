@@ -372,6 +372,7 @@ namespace Chronicle.API.Controllers
         {
             try
             {
+                using var person = Chronicle.Plugins.PluginCallContext.BeginPersonStarted();
                 await _enrichment.EnrichItemAsync(id,
                     new EnrichmentOptions(EnrichmentMode.Force, Cascade: true), ct);
 
@@ -390,6 +391,10 @@ namespace Chronicle.API.Controllers
                 var linkedItems = await GetLinkedItemsAsync(item, ct);
                 var (directChildrenMeta, grandchildrenMeta) = await GetDescendantMetaAsync(id, ct);
                 return Ok(ApiResponse<MediaItemDto>.Ok(ToDto(item, enrichmentRecords, ancestors.Count > 0 ? ancestors : null, enrichmentStatuses, directChildrenMeta, grandchildrenMeta, enrichmentConflicts, linkedItems) with { Ratings = await BuildRatingsAsync(item, ct) }));
+            }
+            catch (Chronicle.Plugins.PluginRunStoppedException ex)
+            {
+                return Conflict(ApiResponse<MediaItemDto>.Fail("PLUGIN_RUN_STOPPED", ex.Message));
             }
             catch (Exception ex)
             {
@@ -419,6 +424,7 @@ namespace Chronicle.API.Controllers
                     EnrichmentMode.Force,
                     IdOverride: string.IsNullOrWhiteSpace(dto?.Input) ? null : dto.Input.Trim(),
                     Cascade: false);
+                using var person = Chronicle.Plugins.PluginCallContext.BeginPersonStarted();
                 await _enrichment.EnrichItemAsync(id, pluginId, opts, ct);
                 var item = await _mediaService.GetByIdAsync(id, ct);
                 if (item == null)
@@ -442,6 +448,10 @@ namespace Chronicle.API.Controllers
                     success = false,
                     error = new { code = "PLUGIN_AUTH_FAILED", pluginId = ex.PluginId, message = ex.Message }
                 });
+            }
+            catch (Chronicle.Plugins.PluginRunStoppedException ex)
+            {
+                return Conflict(ApiResponse<MediaItemDto>.Fail("PLUGIN_RUN_STOPPED", ex.Message));
             }
             catch (InvalidOperationException ex)
             {

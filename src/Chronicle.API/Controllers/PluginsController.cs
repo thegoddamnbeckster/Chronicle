@@ -3,6 +3,7 @@ using System.Text.Json;
 using Chronicle.API.DTOs;
 using Chronicle.Core.Models;
 using Chronicle.Data;
+using Chronicle.Plugins;
 using Chronicle.Plugins.Models;
 using Chronicle.Services;
 using Chronicle.Services.Plugins;
@@ -93,9 +94,10 @@ public class PluginsController : ControllerBase
     // ── GET /api/v1/plugins/auth-failures ────────────────────────────────────
 
     /// <summary>
-    /// Returns distinct plugins that have at least one enrichment row in the
-    /// <see cref="EnrichmentStatus.AuthFailed"/> state. Used by the frontend to
-    /// surface a "plugin needs credentials" alert with a link to Settings → Plugins.
+    /// Returns the enabled plugins that have at least one enrichment row in the
+    /// <see cref="EnrichmentStatus.AuthFailed"/> state, with what the plugin said about its latest failure.
+    /// Used by the frontend to surface a sign-in alert with a link to Settings → Plugins. A disabled plugin
+    /// cannot sign in or retry, so it raises no alert.
     /// </summary>
     [HttpGet("auth-failures")]
     public async Task<IActionResult> GetAuthFailures(CancellationToken ct)
@@ -109,9 +111,16 @@ public class PluginsController : ControllerBase
         var results = new List<object>();
         foreach (var plugin in allPlugins)
         {
-            if (!await db.MediaEnrichments.AnyAsync(e => e.PluginId == plugin.PluginId && e.Status == EnrichmentStatus.AuthFailed, ct))
+            if (!plugin.IsEnabled)
                 continue;
-            results.Add(new { pluginId = plugin.PluginId, pluginName = plugin.Name ?? plugin.PluginId, dbId = (int?)plugin.Id });
+            var latest = await db.MediaEnrichments
+                .Where(e => e.PluginId == plugin.PluginId && e.Status == EnrichmentStatus.AuthFailed)
+                .OrderByDescending(e => e.LastAttemptedAt)
+                .Select(e => new { e.ErrorMessage })
+                .FirstOrDefaultAsync(ct);
+            if (latest is null)
+                continue;
+            results.Add(new { pluginId = plugin.PluginId, pluginName = plugin.Name ?? plugin.PluginId, dbId = (int?)plugin.Id, message = latest.ErrorMessage });
         }
 
         return Ok(new { success = true, data = results });
@@ -653,11 +662,16 @@ public class PluginsController : ControllerBase
 
         try
         {
+            using var person = PluginCallContext.BeginPersonStarted();
             var result = await ProviderCallGuard.CallAsync(
                 t => loaded.MetadataProviders[0].SearchAsync(new MediaSearchContext(query), t),
                 loaded.Manifest.PluginId, "SearchAsync", (IReadOnlyList<ScoredCandidate>)[],
                 msg => _logger.LogWarning("{Msg}", msg), msg => _logger.LogError("{Msg}", msg), ct);
             return Ok(ApiResponse<object>.Ok(result));
+        }
+        catch (PluginRunStoppedException ex)
+        {
+            return Conflict(ApiResponse<object>.Fail("PLUGIN_RUN_STOPPED", ex.Message));
         }
         catch (InvalidOperationException ex)
         {
@@ -694,6 +708,7 @@ public class PluginsController : ControllerBase
 
         try
         {
+            using var person = PluginCallContext.BeginPersonStarted();
             var result = await ProviderCallGuard.CallAsync<MediaMetadata?>(
                 async t => (MediaMetadata?)await loaded.MetadataProviders[0].GetByIdAsync(externalId, t),
                 loaded.Manifest.PluginId, "GetByIdAsync", null,
@@ -701,6 +716,10 @@ public class PluginsController : ControllerBase
             if (result is null)
                 return StatusCode(504, ApiResponse<object>.Fail("UPSTREAM_TIMEOUT", "The plugin did not respond in time."));
             return Ok(ApiResponse<object>.Ok(result));
+        }
+        catch (PluginRunStoppedException ex)
+        {
+            return Conflict(ApiResponse<object>.Fail("PLUGIN_RUN_STOPPED", ex.Message));
         }
         catch (InvalidOperationException ex)
         {

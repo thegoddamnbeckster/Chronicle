@@ -317,6 +317,14 @@ foreach ($plugin in $PluginProjects) {
         if (Test-Path $srcManifest) {
             Copy-Item -Path $srcManifest -Destination (Join-Path $plugin.OutputDir "manifest.json") -Force
         }
+
+        # A plugin with a helper program of its own ships it in a "browser" folder beside its DLL.
+        $srcHelper = Join-Path $srcDir "browser"
+        if (Test-Path $srcHelper) {
+            $dstHelper = Join-Path $plugin.OutputDir "browser"
+            if (Test-Path $dstHelper) { Remove-Item $dstHelper -Recurse -Force }
+            Copy-Item -Path $srcHelper -Destination $dstHelper -Recurse -Force
+        }
         Write-Host " OK" -ForegroundColor Green
     } else {
         Write-Host " DLL not found at $srcDll" -ForegroundColor Red

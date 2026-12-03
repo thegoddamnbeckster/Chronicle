@@ -288,6 +288,7 @@ public class MetadataEnrichmentService(
             .ToList();
         var mediaTypeName = MediaTypeRegistry.ProviderName(item.MediaType?.Name ?? string.Empty);
 
+        PluginRunStoppedException? stopped = null;
         foreach (var (pluginId, provider, _) in registry.GetMetadataProviderEntries())
         {
             ct.ThrowIfCancellationRequested();
@@ -303,12 +304,19 @@ public class MetadataEnrichmentService(
                 await EnrichItemCoreAsync(db, provider, pluginId, item, options, ct, allProviders);
             }
             catch (OperationCanceledException) { throw; }
+            catch (PluginRunStoppedException ex)
+            {
+                logger.LogInformation("EnrichItemAsync all-plugins: plugin {P} stopped at item {Id}: {Message}", pluginId, mediaItemId, ex.Message);
+                stopped ??= ex;
+            }
             catch (Exception ex)
             {
                 logger.LogWarning(ex,
                     "EnrichItemAsync all-plugins: plugin {P} failed for item {Id}", pluginId, mediaItemId);
             }
         }
+        // A person who asked for this hears why part of it did not happen, once the other plugins have had their turn.
+        if (stopped is not null && PluginCallContext.IsPersonStarted) throw stopped;
     }
 
     public async Task<IReadOnlyList<EnrichmentRecord>> GetEnrichmentRecordsAsync(
@@ -704,6 +712,7 @@ public class MetadataEnrichmentService(
                                 else databaseBusy = true;
                             }
                         }
+                        catch (PluginRunStoppedException) { throw; }
                         catch (Exception ex) when (ex is not OperationCanceledException)
                         {
                             // Nothing one item does may stop the queue. Whatever this was, it is the item's problem: log it, throw away what it
@@ -754,6 +763,7 @@ public class MetadataEnrichmentService(
                         succeededInPass = true;
                     }
                     catch (OperationCanceledException) { throw; }
+                    catch (PluginRunStoppedException) { throw; }
                     catch (ProviderUnavailableException held)
                     {
                         // Benign race if more than one concurrent worker hits this in the same instant: they agree on the outcome.
@@ -857,6 +867,11 @@ public class MetadataEnrichmentService(
             logger.LogDebug("EnrichPendingAsync: no eligible items for plugin {PluginId}", pluginId);
         }
         } // end try
+        catch (PluginRunStoppedException ex) when (!PluginCallContext.IsPersonStarted)
+        {
+            // Nobody asked for this run, so there is nobody to tell: the items stay pending.
+            logger.LogInformation("EnrichPendingAsync for {PluginId} ended by the plugin: {Message}", pluginId, ex.Message);
+        }
         finally { sem.Release(); }
     }
 
@@ -924,7 +939,12 @@ public class MetadataEnrichmentService(
                             break;
                     }
                 }
-                catch (Exception ex) when (ex is not OperationCanceledException)
+                catch (PluginRunStoppedException ex) when (!PluginCallContext.IsPersonStarted)
+                {
+                    logger.LogInformation("ResyncAllForPlugin {PluginId} ended by the plugin: {Message}", pluginId, ex.Message);
+                    return;
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException and not PluginRunStoppedException)
                 {
                     logger.LogError(ex, "ResyncAllForPlugin {PluginId}: item {ItemId} failed; moving on to the next item", pluginId, id);
                 }
@@ -937,11 +957,14 @@ public class MetadataEnrichmentService(
         await using var scope = scopeFactory.CreateAsyncScope();
         var registry = scope.ServiceProvider.GetRequiredService<IPluginRegistry>();
         var pluginIds = registry.GetMetadataProviderEntries().Select(e => e.PluginId).ToList();
+        PluginRunStoppedException? stopped = null;
         foreach (var id in pluginIds)
         {
             ct.ThrowIfCancellationRequested();
-            await EnrichPendingAsync(id, ct);
+            try { await EnrichPendingAsync(id, ct); }
+            catch (PluginRunStoppedException ex) { stopped ??= ex; }   // one plugin's run ending says nothing about the others
         }
+        if (stopped is not null) throw stopped;
     }
 
     public async Task SeedEnrichmentRowsFromExternalIdsAsync(CancellationToken ct = default)
@@ -1824,6 +1847,8 @@ public class MetadataEnrichmentService(
             return null;
         }
 
+        // Put back if the plugin ends its run here: a forced refresh drops the stored id before it asks the plugin anything.
+        var before = (row.Status, row.ExternalId, row.ErrorMessage, row.LastAttemptedAt, row.LastCompletedAt);
         row.LastAttemptedAt = DateTime.UtcNow;
         string searchQuery = string.Empty;
         List<ScoredCandidate> rawCandidates = [];
@@ -2656,6 +2681,17 @@ public class MetadataEnrichmentService(
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (PluginRunStoppedException ex)
+        {
+            // Not this item's doing: leave it exactly as it was and let the run end.
+            logger.LogInformation("Enrichment stopped by plugin {PluginId} at item {ItemId}: {Message}",
+                row.PluginId, row.MediaItemId, ex.Message);
+            if (row.LastCompletedAt == before.LastCompletedAt)   // nothing was matched before the stop
+                (row.Status, row.ExternalId, row.ErrorMessage) = (before.Status, before.ExternalId, before.ErrorMessage);
+            row.LastAttemptedAt = before.LastAttemptedAt;
+            await db.SaveChangesAsync(CancellationToken.None);
+            throw;
+        }
         catch (PluginAuthException ex)
         {
             // Authentication failure — terminal immediately, no retries.
@@ -3800,6 +3836,7 @@ public class MetadataEnrichmentService(
                     options with { IdOverride = null }, ct, allProviders);
             }
             catch (OperationCanceledException) { return; }
+            catch (PluginRunStoppedException) { throw; }
             catch (PluginAuthException ex)
             {
                 logger.LogWarning(ex, "Cascade: auth failure enriching child {Id} '{Name}'",

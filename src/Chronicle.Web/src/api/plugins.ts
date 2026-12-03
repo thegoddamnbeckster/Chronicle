@@ -177,6 +177,8 @@ export interface PluginAuthFailure {
   pluginId: string
   pluginName: string
   dbId: number | null
+  /** What the plugin said about its latest failure, when it said anything. */
+  message?: string | null
 }
 
 export async function getAuthFailures(): Promise<PluginAuthFailure[]> {

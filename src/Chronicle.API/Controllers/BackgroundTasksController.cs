@@ -177,6 +177,8 @@ public class BackgroundTasksController : ControllerBase
     [Authorize(Roles = "Admin")]
     public async Task<IActionResult> RunNow(string id)
     {
+        // A person pressed Run: the work this starts carries that with it (see PluginCallContext).
+        using var person = Chronicle.Plugins.PluginCallContext.BeginPersonStarted();
         var result = await _scheduler.TriggerNowAsync(id);
 
         return result switch

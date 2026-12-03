@@ -8,7 +8,7 @@ const client = axios.create({
 // ── Plugin auth failure event bus ─────────────────────────────────────────────
 // The API client can't directly call React context, so we publish auth failures
 // here and the AuthFailureContext subscribes via subscribeToAuthFailures().
-type AuthFailureListener = (pluginId: string, pluginName: string) => void
+type AuthFailureListener = (pluginId: string, message?: string) => void
 const authFailureListeners = new Set<AuthFailureListener>()
 
 export function subscribeToAuthFailures(fn: AuthFailureListener): () => void {
@@ -16,8 +16,8 @@ export function subscribeToAuthFailures(fn: AuthFailureListener): () => void {
   return () => authFailureListeners.delete(fn)
 }
 
-function emitAuthFailure(pluginId: string, pluginName: string) {
-  authFailureListeners.forEach(fn => fn(pluginId, pluginName))
+function emitAuthFailure(pluginId: string, message?: string) {
+  authFailureListeners.forEach(fn => fn(pluginId, message))
 }
 
 /**
@@ -68,7 +68,7 @@ client.interceptors.response.use(
 
     // Notify auth-failure subscribers so the global banner can be shown
     if (apiCode === 'PLUGIN_AUTH_FAILED' && apiPluginId) {
-      emitAuthFailure(apiPluginId, apiPluginId) // name resolved by context from plugin list
+      emitAuthFailure(apiPluginId, apiMessage) // name resolved by context from plugin list
     }
 
     if (apiMessage && status) {

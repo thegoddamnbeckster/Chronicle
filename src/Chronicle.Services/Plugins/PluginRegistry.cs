@@ -330,6 +330,7 @@ public sealed class PluginRegistry : IPluginRegistry, IDisposable
         }
         // Dispose outside the lock: Unload() doesn't need synchronization and
         // holding _lock would block all registry reads during teardown.
+        plugin.ReleaseInstances(ex => _log.Warning(ex, "A part of the plugin with db id {DbId} did not let go cleanly", dbId));
         plugin.Dispose();
         RefreshExternalIdPolicies();
         _log.Information("Plugin unloaded (db id {DbId})", dbId);
