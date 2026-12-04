@@ -2,8 +2,10 @@ using System.Security.Claims;
 using Chronicle.API.DTOs;
 using Chronicle.API.Helpers;
 using Chronicle.Core.Exceptions;
+using Chronicle.Core.Models;
 using Chronicle.Data;
 using Chronicle.Services;
+using Chronicle.Services.Notifications;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -17,10 +19,46 @@ namespace Chronicle.API.Controllers
         private readonly IScrobbleService _scrobbleService;
         private readonly ChronicleDbContext _context;
 
-        public ScrobbleController(IScrobbleService scrobbleService, ChronicleDbContext context)
+        private readonly INotificationService _notifications;
+
+        public ScrobbleController(IScrobbleService scrobbleService, ChronicleDbContext context,
+            INotificationService notifications)
         {
             _scrobbleService = scrobbleService;
             _context         = context;
+            _notifications   = notifications;
+        }
+
+        /// <summary>
+        /// A scrobbler has watched something play for a while without learning what it is, so it
+        /// has nothing it may scrobble. Everything it sent is logged, and the administrators and
+        /// the key's owner get one notification per device until they have read it.
+        /// </summary>
+        [HttpPost("unidentified")]
+        public async Task<IActionResult> Unidentified([FromBody] UnidentifiedPlaybackDto request, CancellationToken ct = default)
+        {
+            var userId = GetUserId();
+            var device = new string(request.DeviceName.Where(c => !char.IsControl(c)).ToArray()).Trim();
+            if (device.Length == 0)
+                return BadRequest(ApiResponse<UnidentifiedPlaybackResponseDto>.Fail("DEVICE_REQUIRED", "Supply deviceName."));
+
+            // Oldest first, as it happened.
+            var heard = (request.Heard ?? []).OrderByDescending(h => h.SecondsAgo).ToList();
+            var trail = heard.Count == 0 ? "nothing" : string.Join(", ", heard.Select(h => $"{h.Kind} {h.SecondsAgo}s ago"));
+            Serilog.Log.Warning("Unidentified playback on {Device} (user {UserId}): playing {PlayingSeconds}s; signals received: {Signals}",
+                device, userId, request.PlayingSeconds, trail);
+
+            var minutes = Math.Max(1, request.PlayingSeconds / 60);
+            var kinds = heard.Count == 0 ? "none at all" : string.Join(", ", heard.TakeLast(15).Select(h => h.Kind));
+            var title = $"{device} couldn't tell what was playing";
+            var body = $"Something played for {minutes} minute{(minutes == 1 ? "" : "s")} on {device} and the scrobbler could not tell what it was or how far through, " +
+                       $"so nothing from it was recorded. Nothing needs doing while it is being watched. Latest signals received: {kinds}.";
+            var key = $"{NotificationKinds.ScrobbleUnidentified}:{device}";
+
+            var told = await _notifications.NotifyAdminsAsync(NotificationKinds.ScrobbleUnidentified, title, body, "/history", key, ct: ct);
+            told += await _notifications.NotifyUserAsync(userId, NotificationKinds.ScrobbleUnidentified, title, body, "/history", key, ct: ct);
+
+            return Ok(ApiResponse<UnidentifiedPlaybackResponseDto>.Ok(new UnidentifiedPlaybackResponseDto(told > 0)));
         }
 
         [HttpPost]

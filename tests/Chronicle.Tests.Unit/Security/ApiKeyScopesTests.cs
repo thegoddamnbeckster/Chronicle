@@ -27,6 +27,7 @@ namespace Chronicle.Tests.Unit.Security
         [InlineData("POST", "/api/v1/scrobble")]
         [InlineData("GET", "/api/v1/scrobble/active")]
         [InlineData("POST", "/api/v1/scrobble/resume")]
+        [InlineData("POST", "/api/v1/scrobble/unidentified")]
         [InlineData("POST", "/api/v1/scrobble/rating")]
         [InlineData("POST", "/api/v1/scrobble/rating/lookup")]
         [InlineData("GET", "/api/v1/scrobble/summary/12")]

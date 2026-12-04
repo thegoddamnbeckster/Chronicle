@@ -24,6 +24,21 @@ namespace Chronicle.API.DTOs
         [Range(1, 100)] double? WatchedPercent = null
     );
 
+    /// <summary>A scrobbler saying that something is playing and it cannot tell what. Carries no
+    /// text from the player: only what kinds of signal it received, and how long ago.</summary>
+    public record UnidentifiedPlaybackDto(
+        [Required, StringLength(150, MinimumLength = 1)] string DeviceName,
+        [Range(0, 86400)] int PlayingSeconds,
+        [MaxLength(100)] List<PlaybackSignalDto>? Heard = null
+    );
+
+    public record PlaybackSignalDto(
+        [Required, RegularExpression("^[A-Za-z0-9_]{1,40}$")] string Kind,
+        [Range(0, 86400)] int SecondsAgo
+    );
+
+    public record UnidentifiedPlaybackResponseDto(bool Notified);
+
     public record ScrobbleResponseDto(
         int EventId,
         int MediaItemId,

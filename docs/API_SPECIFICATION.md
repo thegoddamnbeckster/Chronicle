@@ -435,6 +435,21 @@ Authorization: Bearer {token}
 }
 ```
 
+### Unidentified Playback
+
+A scrobbler reporting that something has been playing and it cannot tell what. Nothing is added to the library;
+the administrators and the key's owner are notified once per device until the notification is read.
+
+```http
+POST /api/v1/scrobble/unidentified
+X-API-Key: chr_live_...
+
+{ "deviceName": "Living room TV", "playingSeconds": 300,
+  "heard": [ { "kind": "PLAYING", "secondsAgo": 300 } ] }
+```
+
+Returns `{ "notified": true }`. See "Scrobblers" in `PLUGIN_DEVELOPMENT_GUIDE.md`.
+
 ### Currently Watching
 
 ```http

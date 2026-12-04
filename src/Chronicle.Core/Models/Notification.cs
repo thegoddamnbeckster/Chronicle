@@ -37,6 +37,7 @@ public static class NotificationKinds
     public const string PluginIntegrity = "plugin.integrity";
     public const string PluginMissing = "plugin.missing";
     public const string DeviceRejected = "device.rejected";
+    public const string ScrobbleUnidentified = "scrobble.unidentified";
 
     public sealed record Info(string Kind, string Label, string Description);
 
@@ -49,6 +50,7 @@ public static class NotificationKinds
         new(PluginIntegrity, "A plugin was blocked", "A plugin's files changed on disk without being installed or updated through Chronicle, so it was not loaded."),
         new(PluginMissing, "A plugin's files are missing", "A plugin is installed in Chronicle but its files are gone from the plugins folder, so it is not running. Remove it on the Plugins page to remove its data too."),
         new(DeviceRejected, "A Kodi add-on was turned away", "A Kodi add-on (scraper, scrobbler or rating) sent an API key Chronicle does not accept, so it is not syncing until it is reconnected."),
+        new(ScrobbleUnidentified, "A player couldn't tell what was playing", "A scrobbler saw something playing for several minutes without learning its name, so nothing from it was recorded."),
     ];
 
     public static bool IsKnown(string? kind) => kind is not null && All.Any(i => i.Kind == kind);

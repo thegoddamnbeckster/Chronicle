@@ -436,6 +436,22 @@ the address and the time left (`expiresInSeconds`), and say plainly when the dev
 * `deviceName` is what the Now playing card and history show. A client that reports one app on a device adds it to the
   name (`Living room TV · Netflix`).
 
+### When you cannot tell what is playing
+
+Silence looks like nothing being watched. If playback has plainly been running for several minutes and the client still
+has no title it may send, `POST /api/v1/scrobble/unidentified` once for that fault:
+
+```json
+{ "deviceName": "Living room TV · Netflix", "playingSeconds": 300,
+  "heard": [ { "kind": "LOADING", "secondsAgo": 305 }, { "kind": "PLAYING", "secondsAgo": 301 } ] }
+```
+
+* `heard` (100 at most) is what the client received, as short kind names (letters, digits, `_`), never text from the player.
+* Nothing is added to the library. The administrators and the key's owner get one notification per device until it is
+  read (`{ "notified": false }` when there was nobody new to tell).
+* Send nothing more until you have identified something again. Show nothing on the player and interrupt nothing.
+* An older Chronicle answers 404: drop it.
+
 ### Queued and replayed reports
 
 * A live report has **no `timestamp`**; Chronicle uses its own clock.
