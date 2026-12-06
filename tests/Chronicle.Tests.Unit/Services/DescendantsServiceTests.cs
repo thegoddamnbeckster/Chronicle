@@ -165,4 +165,25 @@ public class DescendantsServiceTests
         Assert.Equal(0, await f.Service.EnsureDescendantsAsync(artist.Id));
         Assert.Empty(await f.Db.MediaItems.Where(m => m.ParentId != null).ToListAsync());
     }
+
+    [Fact]
+    public async Task ChildrenOfOneName_DoNotTakeAnExistingItem_UnlessTheYearSinglesOneOut()
+    {
+        var f = new Fixture();
+        var artist = f.AddRoot(1, "Band", "artist:1");
+        f.Db.MediaItems.Add(new MediaItem { MediaTypeId = 1, ParentId = artist.Id, Name = "Greatest Hits", Year = 1999, HierarchyLevel = 1, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow });
+        f.Db.SaveChanges();
+
+        // Two listed albums of one name and no year that singles one out: the library's item is neither of them.
+        var created = await f.Service.EnsureListedChildrenAsync(PluginId, "artist:1",
+            [new ProviderChild("Greatest Hits", ExternalId: "master:1"), new ProviderChild("Greatest Hits", ExternalId: "master:2")]);
+        Assert.Equal(2, created);
+        Assert.DoesNotContain(f.Db.MediaExternalIds, e => e.MediaItemId == f.Db.MediaItems.First(m => m.Year == 1999).Id);
+
+        // Year 1999 singles one of two out, and the existing item is of that year: it takes that id.
+        var more = await f.Service.EnsureListedChildrenAsync(PluginId, "artist:1",
+            [new ProviderChild("Greatest Hits", ExternalId: "master:3", Year: 1999), new ProviderChild("Greatest Hits", ExternalId: "master:4", Year: 2010)]);
+        Assert.Equal(1, more);
+        Assert.Contains(f.Db.MediaExternalIds, e => e.ExternalId == "master:3" && e.MediaItemId == f.Db.MediaItems.First(m => m.Year == 1999).Id);
+    }
 }

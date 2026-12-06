@@ -116,7 +116,12 @@ public sealed class DescendantsService : IDescendantsService
                 // Another item may already hold this id elsewhere in the library: never give one id to two items.
                 if (await _db.MediaExternalIds.AnyAsync(e => e.Source == source && e.ExternalId == child.ExternalId, ct)) continue;
 
-                var match = existing.FirstOrDefault(e => HasSameName(e, child)
+                // Several children of one name (three "Greatest Hits") cannot tell which one an existing item is: only the year may single one
+                // out. Otherwise none takes an existing item and each is its own.
+                var sameName = children.Where(c => MediaItemNormalizer.NormalizeName(c.Title) == MediaItemNormalizer.NormalizeName(child.Title)).ToList();
+                var ambiguous = sameName.Count > 1 && !(child.Year is { } cy && sameName.Count(c => c.Year == cy) == 1);
+                var match = ambiguous ? null : existing.FirstOrDefault(e => HasSameName(e, child)
+                    && (sameName.Count == 1 || e.Year == child.Year)
                     && !held.Any(h => h.MediaItemId == e.Id));
                 MediaItem item;
                 if (match is not null)
