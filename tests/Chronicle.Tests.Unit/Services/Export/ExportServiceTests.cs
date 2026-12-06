@@ -61,7 +61,7 @@ public class ExportServiceTests
         registry.Setup(r => r.GetImportProvider(PluginId)).Returns(f.Import.Object);
         registry.Setup(r => r.GetImportProviders()).Returns([f.Import.Object]);
 
-        var sp = new ServiceCollection().AddSingleton(f.Db).BuildServiceProvider();
+        var sp = new ServiceCollection().AddSingleton(f.Db).AddSingleton(registry.Object).AddScoped<IPluginAccountService, PluginAccountService>().BuildServiceProvider();
         f.Service = new ExportService(sp.GetRequiredService<IServiceScopeFactory>(), registry.Object,
             NullLogger<ExportService>.Instance);
         return f;
@@ -240,7 +240,7 @@ public class ExportServiceTests
         var f = Make(new RemoteState([], [], []));
         var registry = new Mock<IPluginRegistry>();
         registry.Setup(r => r.GetImportProvider(PluginId)).Returns(new Mock<IImportProvider>().Object);
-        var service = new ExportService(new ServiceCollection().AddSingleton(f.Db).BuildServiceProvider()
+        var service = new ExportService(new ServiceCollection().AddSingleton(f.Db).AddSingleton(registry.Object).AddScoped<IPluginAccountService, PluginAccountService>().BuildServiceProvider()
             .GetRequiredService<IServiceScopeFactory>(), registry.Object, NullLogger<ExportService>.Instance);
 
         (await service.ExportAsync(PluginId, UserId)).Skipped.Should().Contain("cannot export");

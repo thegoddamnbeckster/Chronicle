@@ -24,6 +24,9 @@ public class SyncLibraryFailureTests
         var name = Guid.NewGuid().ToString();
         var services = new ServiceCollection();
         services.AddDbContext<ChronicleDbContext>(o => o.UseInMemoryDatabase(name));
+        var registry = new Mock<IPluginRegistry>();
+        services.AddSingleton(registry.Object);
+        services.AddScoped<IPluginAccountService, PluginAccountService>();
         var sp = services.BuildServiceProvider();
         using (var scope = sp.CreateScope())
         {
@@ -31,7 +34,6 @@ public class SyncLibraryFailureTests
             db.Users.Add(new User { Id = 1, Username = "u", Email = "u@x", PasswordHash = "x" });
             db.SaveChanges();
         }
-        var registry = new Mock<IPluginRegistry>();
         registry.Setup(r => r.GetImportProvider("chronicle.plugin.steam")).Returns(provider.Object);
         registry.Setup(r => r.GetMetadataProviderEntries()).Returns([]);
         var svc = new SyncOrchestrationService(sp.GetRequiredService<IServiceScopeFactory>(), registry.Object,

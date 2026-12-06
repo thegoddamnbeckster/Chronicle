@@ -59,8 +59,10 @@ public class ExportService : IExportService
             await using var scope = _scopeFactory.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<ChronicleDbContext>();
 
-            var resolvedUserId = userId
-                ?? await db.Users.OrderBy(u => u.Id).Select(u => (int?)u.Id).FirstOrDefaultAsync(ct);
+            // A plugin tied to one person's account (manifest account_settings) exports that person's records only.
+            var who = await scope.ServiceProvider.GetRequiredService<IPluginAccountService>().ResolveImportUserAsync(pluginId, userId, ct);
+            if (!who.Allowed) return Skipped(pluginId, who.ErrorCode == "NO_USERS" ? "there is no user to export for" : who.Message ?? "the account is not connected");
+            var resolvedUserId = who.UserId;
             if (resolvedUserId is null or 0) return Skipped(pluginId, "there is no user to export for");
 
             var caps = provider.GetExportCapabilities();

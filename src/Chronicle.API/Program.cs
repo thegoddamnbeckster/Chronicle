@@ -207,6 +207,7 @@ builder.Services.AddSingleton<EnrichmentStatsCache>();
 builder.Services.AddSingleton<EpisodeTopUpThrottle>();
 builder.Services.AddScoped<IShowStructureService, ShowStructureService>();
 builder.Services.AddScoped<IDescendantsService, DescendantsService>();
+builder.Services.AddScoped<IPluginAccountService, PluginAccountService>();
 builder.Services.AddScoped<IMetadataResolutionService, MetadataResolutionService>();
 builder.Services.AddScoped<IMetadataContributionService, MetadataContributionService>();
 builder.Services.AddSingleton<TagMismatchRematchQueue>();

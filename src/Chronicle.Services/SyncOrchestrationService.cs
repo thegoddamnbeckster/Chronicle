@@ -80,8 +80,11 @@ public class SyncOrchestrationService : ISyncOrchestrationService
 
         // Resolve the user who will own the library entries.
         // If the caller didn't supply one (e.g. background task), fall back to the first user.
-        var resolvedUserId = userId
-            ?? await db.Users.OrderBy(u => u.Id).Select(u => (int?)u.Id).FirstOrDefaultAsync(ct);
+        // A plugin tied to one person's account (manifest account_settings) syncs for that person only; others as before.
+        var resolution = await scope.ServiceProvider.GetRequiredService<IPluginAccountService>().ResolveImportUserAsync(pluginId, userId, ct);
+        if (!resolution.Allowed && resolution.ErrorCode != "NO_USERS")
+            throw new InvalidOperationException(resolution.Message);
+        int? resolvedUserId = resolution.UserId;
         if (resolvedUserId is null)
         {
             _log.LogWarning("SyncAsync: no users in DB yet — skipping library entry updates for {PluginId}", pluginId);

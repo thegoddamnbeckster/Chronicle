@@ -1,4 +1,5 @@
 using Chronicle.Plugins;
+using Chronicle.Plugins.Models;
 
 namespace Chronicle.Services.Plugins;
 
@@ -24,6 +25,10 @@ public interface IPluginRegistry
     /// Returns the <see cref="IMetadataProvider"/> whose <b>manifest</b> plugin ID matches, or <c>null</c>.
     /// </summary>
     IMetadataProvider? GetMetadataProvider(string pluginId);
+
+    /// <summary>The manifest of the loaded plugin with this manifest id, or null when it is not loaded. A default so a registry that has
+    /// no manifests (a test double) need not implement it.</summary>
+    PluginManifest? GetManifest(string pluginId) => null;
 
     /// <summary>Returns all loaded <see cref="IWidgetPlugin"/> instances across all plugins.</summary>
     IReadOnlyList<IWidgetPlugin> GetWidgetPlugins();

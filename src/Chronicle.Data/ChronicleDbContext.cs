@@ -165,6 +165,7 @@ namespace Chronicle.Data
         public DbSet<ProviderRecordVersion> ProviderRecordVersions { get; set; } = null!;
         public DbSet<ProviderRecordGroup> ProviderRecordGroups { get; set; } = null!;
         public DbSet<ProviderRecordGroupMember> ProviderRecordGroupMembers { get; set; } = null!;
+        public DbSet<PluginAccountOwner> PluginAccountOwners { get; set; } = null!;
         public DbSet<PersonProviderCredit> PersonProviderCredits { get; set; } = null!;
         public DbSet<KodiDevice> KodiDevices { get; set; } = null!;
         public DbSet<KodiLibraryId> KodiLibraryIds { get; set; } = null!;
@@ -782,6 +783,18 @@ namespace Chronicle.Data
                 e.HasOne(x => x.Group).WithMany(g => g.Members).HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Cascade);
                 e.HasOne(x => x.Record).WithMany().HasForeignKey(x => x.RecordId).OnDelete(DeleteBehavior.Cascade);
                 e.HasIndex(x => x.RecordId).HasDatabaseName("idx_provider_record_group_members_record");
+            });
+
+            modelBuilder.Entity<PluginAccountOwner>(e =>
+            {
+                e.ToTable("plugin_account_owners");
+                e.HasKey(x => x.Id);
+                e.Property(x => x.Id).HasColumnName("id").ValueGeneratedOnAdd();
+                e.Property(x => x.PluginId).HasColumnName("plugin_id").IsRequired();
+                e.Property(x => x.UserId).HasColumnName("user_id");
+                e.Property(x => x.BoundAt).HasColumnName("bound_at");
+                e.HasIndex(x => x.PluginId).IsUnique().HasDatabaseName("idx_plugin_account_owners_plugin");
+                e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
             });
 
             modelBuilder.Entity<MediaItemAlias>(e =>

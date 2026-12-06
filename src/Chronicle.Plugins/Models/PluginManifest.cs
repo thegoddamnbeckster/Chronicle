@@ -34,6 +34,12 @@ public class PluginManifest
     /// completely (MusicBrainz: one request a second, a thousand release groups behind one artist), so that the complete answer can
     /// finish instead of being cut off and lost. Capped at 24 hours. A host older than this field ignores it (and keeps 25 seconds).
     /// </summary>
+    /// <summary>Keys of this plugin's settings that tie it to ONE person's account at the service (a personal access token). A plugin
+    /// that declares any belongs to the administrator who saved them: only that person's library is read or written with it, and other
+    /// administrators see the values masked. Optional; absent means the plugin holds no personal account.</summary>
+    [JsonPropertyName("account_settings")]
+    public List<string>? AccountSettings { get; set; }
+
     [JsonPropertyName("call_timeout_seconds")]
     public int? CallTimeoutSeconds { get; set; }
 

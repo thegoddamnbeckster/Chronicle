@@ -33,8 +33,11 @@ public class ImportController : ControllerBase
     private readonly IImportService _importService;
     private readonly IPluginService _pluginService;
 
-    public ImportController(IImportService importService, IPluginService pluginService)
+    private readonly IPluginAccountService _accounts;
+
+    public ImportController(IImportService importService, IPluginService pluginService, IPluginAccountService accounts)
     {
+        _accounts = accounts;
         _importService = importService;
         _pluginService = pluginService;
     }
@@ -124,7 +127,12 @@ public class ImportController : ControllerBase
             // When authorized, merge and persist the returned tokens into the plugin settings.
             // This reconfigures the live provider so imports work without a restart.
             if (result.Status == DeviceAuthStatus.Authorized && result.NewSettings is { Count: > 0 })
+            {
                 await MergeAndPersistSettingsAsync(pluginId, result.NewSettings);
+                // A sign-in that stores a personal token makes the person who did it the account's owner.
+                if (_accounts.AccountSettingsOf(pluginId).Any(k => result.NewSettings.ContainsKey(k)))
+                    await _accounts.BindAsync(pluginId, GetUserId(), ct);
+            }
 
             return Ok(ApiResponse<PollAuthResponse>.Ok(
                 new PollAuthResponse(result.Status.ToString().ToLowerInvariant(), result.ErrorMessage)));
@@ -177,7 +185,9 @@ public class ImportController : ControllerBase
         [FromQuery] DateTimeOffset? since,
         CancellationToken ct)
     {
-        var userId = GetUserId();
+        var who = await _accounts.ResolveImportUserAsync(pluginId, GetUserId(), ct);
+        if (!who.Allowed) return StatusCode(who.ErrorCode == "NOT_ACCOUNT_OWNER" ? 403 : 409, ApiResponse<ImportResultResponse>.Fail(who.ErrorCode!, who.Message!));
+        var userId = who.UserId!.Value;
         try
         {
             var result = await _importService.ImportHistoryAsync(pluginId, userId, since, ct);
@@ -195,7 +205,9 @@ public class ImportController : ControllerBase
     [Authorize(Roles = "Admin")]
     public async Task<IActionResult> ImportRatings(string pluginId, CancellationToken ct)
     {
-        var userId = GetUserId();
+        var who = await _accounts.ResolveImportUserAsync(pluginId, GetUserId(), ct);
+        if (!who.Allowed) return StatusCode(who.ErrorCode == "NOT_ACCOUNT_OWNER" ? 403 : 409, ApiResponse<ImportResultResponse>.Fail(who.ErrorCode!, who.Message!));
+        var userId = who.UserId!.Value;
         try
         {
             var result = await _importService.ImportRatingsAsync(pluginId, userId, ct);
@@ -213,7 +225,9 @@ public class ImportController : ControllerBase
     [Authorize(Roles = "Admin")]
     public async Task<IActionResult> ImportWatchlist(string pluginId, CancellationToken ct)
     {
-        var userId = GetUserId();
+        var who = await _accounts.ResolveImportUserAsync(pluginId, GetUserId(), ct);
+        if (!who.Allowed) return StatusCode(who.ErrorCode == "NOT_ACCOUNT_OWNER" ? 403 : 409, ApiResponse<ImportResultResponse>.Fail(who.ErrorCode!, who.Message!));
+        var userId = who.UserId!.Value;
         try
         {
             var result = await _importService.ImportWatchlistAsync(pluginId, userId, ct);

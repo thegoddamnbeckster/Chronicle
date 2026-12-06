@@ -66,6 +66,12 @@ public class PluginsController : ControllerBase
     ];
 
     private readonly IServiceScopeFactory _scopeFactory;
+    private readonly IPluginAccountService _accounts;
+
+    /// <summary>What another administrator sees in place of a personal account setting; saving it back changes nothing.</summary>
+    internal const string AccountMask = "********";
+
+    private int? CurrentUserId => int.TryParse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var uid) ? uid : null;
 
     public PluginsController(
         IPluginService pluginService,
@@ -77,8 +83,10 @@ public class PluginsController : ControllerBase
         IMemoryCache cache,
         IWebHostEnvironment environment,
         ILogger<PluginsController> logger,
-        IServiceScopeFactory scopeFactory)
+        IServiceScopeFactory scopeFactory,
+        IPluginAccountService accounts)
     {
+        _accounts          = accounts;
         _pluginService     = pluginService;
         _registry          = registry;
         _protector         = protector;
@@ -434,6 +442,12 @@ public class PluginsController : ControllerBase
         var plainJson = _protector.Unprotect(plugin.SettingsJson);
         var settings = JsonSerializer.Deserialize<Dictionary<string, string>>(plainJson) ?? new();
 
+        // A personal account's token is its owner's: another administrator sees that it is set, never the value.
+        var accountKeys = _accounts.AccountSettingsOf(plugin.PluginId);
+        if (accountKeys.Count > 0 && await _accounts.GetOwnerIdAsync(plugin.PluginId) != CurrentUserId)
+            foreach (var key in accountKeys.Where(k => settings.TryGetValue(k, out var v) && !string.IsNullOrEmpty(v)))
+                settings[key] = AccountMask;
+
         return Ok(ApiResponse<object>.Ok(settings));
     }
 
@@ -446,13 +460,58 @@ public class PluginsController : ControllerBase
     {
         try
         {
-            await _pluginService.UpdateSettingsAsync(id, request.Settings);
+            var plugin = await _pluginService.GetPluginAsync(id);
+            var settings = request.Settings;
+            var accountKeys = plugin is null ? [] : _accounts.AccountSettingsOf(plugin.PluginId);
+            var savedByOwner = false;
+            if (plugin is not null && accountKeys.Count > 0)
+            {
+                // The mask means "unchanged": put back what is stored. Anything else submitted for an account setting is the caller
+                // saving it, and the caller is then who the account belongs to.
+                var stored = JsonSerializer.Deserialize<Dictionary<string, string>>(_protector.Unprotect(plugin.SettingsJson)) ?? new();
+                settings = new Dictionary<string, string>(settings);
+                foreach (var key in accountKeys.Where(settings.ContainsKey))
+                {
+                    if (settings[key] == AccountMask) settings[key] = stored.GetValueOrDefault(key, string.Empty);
+                    else savedByOwner |= !string.IsNullOrEmpty(settings[key]);
+                }
+            }
+
+            await _pluginService.UpdateSettingsAsync(id, settings);
+
+            if (plugin is not null && accountKeys.Count > 0)
+            {
+                var anySet = accountKeys.Any(k => settings.TryGetValue(k, out var v) && !string.IsNullOrEmpty(v));
+                if (!anySet) await _accounts.UnbindAsync(plugin.PluginId);
+                else if (savedByOwner && CurrentUserId is { } me) await _accounts.BindAsync(plugin.PluginId, me);
+            }
             return Ok(ApiResponse<object>.Ok(new { }));
         }
         catch (InvalidOperationException ex)
         {
             return NotFound(ApiResponse<object>.Fail("PLUGIN_NOT_FOUND", ex.Message));
         }
+    }
+
+    // ── POST /api/v1/plugins/{id}/account-owner ───────────────────────────────
+
+    /// <summary>"This is my account": binds a plugin whose account setting is already saved to the caller (Admin only).</summary>
+    [HttpPost("{id:int}/account-owner")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> ClaimAccount(int id)
+    {
+        var plugin = await _pluginService.GetPluginAsync(id);
+        if (plugin is null)
+            return NotFound(ApiResponse<object>.Fail("PLUGIN_NOT_FOUND", "Plugin not found."));
+        var accountKeys = _accounts.AccountSettingsOf(plugin.PluginId);
+        if (accountKeys.Count == 0)
+            return BadRequest(ApiResponse<object>.Fail("NO_ACCOUNT", "This plugin does not hold a personal account."));
+        var stored = JsonSerializer.Deserialize<Dictionary<string, string>>(_protector.Unprotect(plugin.SettingsJson)) ?? new();
+        if (!accountKeys.Any(k => stored.TryGetValue(k, out var v) && !string.IsNullOrEmpty(v)))
+            return BadRequest(ApiResponse<object>.Fail("ACCOUNT_NOT_SET", "Enter and save the account's token first."));
+        if (CurrentUserId is not { } me) return Unauthorized();
+        await _accounts.BindAsync(plugin.PluginId, me);
+        return Ok(ApiResponse<object>.Ok(new { }));
     }
 
     // ── POST /api/v1/plugins/{id}/enable ──────────────────────────────────────

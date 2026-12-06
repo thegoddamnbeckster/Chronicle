@@ -506,3 +506,14 @@ is held. What a composition returns is stored as a contribution and merged into 
 - `RecordRef.SkipForPeople` drops a reference for a person item that shares the provider's id.
 - Items listed beneath another (an artist's albums) come back as `RecordFetch.Children`; Chronicle creates them under library artists only.
 - Removing the plugin removes its records and groups with everything else it put in Chronicle.
+
+## A connection that belongs to one person (`account_settings`)
+
+A plugin whose token is one person's (a personal access token for their collection) lists those setting keys in its manifest:
+`"account_settings": ["personal_token"]`. The administrator who saves one (or presses "This is my account", `POST /api/v1/plugins/{id}/account-owner`)
+becomes the owner (`plugin_account_owners`); clearing every one unbinds. From then on every import, sync and export for the plugin runs for
+the owner only (a scheduled run is the owner's; another user is refused with 403; a plugin nobody connected, or whose owner is deactivated, is
+refused with 409), and other administrators see the values masked (`********`; saving the mask back changes nothing). A plugin that
+declares none behaves as before. This keeps other users out of someone's account; it is not protection from an administrator, who controls
+the database and can replace the token.
+

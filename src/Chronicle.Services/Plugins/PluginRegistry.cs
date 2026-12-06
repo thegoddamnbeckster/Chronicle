@@ -56,6 +56,13 @@ public sealed class PluginRegistry : IPluginRegistry, IDisposable
     }
 
     /// <inheritdoc/>
+    public PluginManifest? GetManifest(string pluginId)
+    {
+        lock (_lock)
+            return _plugins.Values.FirstOrDefault(p => string.Equals(p.Manifest.PluginId, pluginId, StringComparison.OrdinalIgnoreCase))?.Manifest;
+    }
+
+    /// <inheritdoc/>
     public IReadOnlyList<IWidgetPlugin> GetWidgetPlugins()
     {
         lock (_lock)

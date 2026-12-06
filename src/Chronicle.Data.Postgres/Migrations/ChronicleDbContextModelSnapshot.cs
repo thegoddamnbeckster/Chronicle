@@ -1482,6 +1482,39 @@ namespace Chronicle.Data.Postgres.Migrations
                     b.ToTable("plugins", (string)null);
                 });
 
+            modelBuilder.Entity("Chronicle.Core.Models.PluginAccountOwner", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("BoundAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("bound_at");
+
+                    b.Property<string>("PluginId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("plugin_id");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PluginId")
+                        .IsUnique()
+                        .HasDatabaseName("idx_plugin_account_owners_plugin");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("plugin_account_owners", (string)null);
+                });
+
             modelBuilder.Entity("Chronicle.Core.Models.ProviderRecord", b =>
                 {
                     b.Property<int>("Id")
@@ -2325,6 +2358,17 @@ namespace Chronicle.Data.Postgres.Migrations
                         .IsRequired();
 
                     b.Navigation("PersonMediaItem");
+                });
+
+            modelBuilder.Entity("Chronicle.Core.Models.PluginAccountOwner", b =>
+                {
+                    b.HasOne("Chronicle.Core.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Chronicle.Core.Models.ProviderRecordGroupMember", b =>
