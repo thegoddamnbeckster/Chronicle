@@ -778,7 +778,7 @@ public class TaskSchedulerServiceTests
             PluginId       = "chronicle.plugin.tmdb",
             DisplayName    = "Re-sync All Metadata",
             Description    = "Re-downloads metadata.",
-            CronExpression = "0 3 * * 0",
+            CronExpression = $"0 {(DateTime.UtcNow.Hour + 12) % 24} * * *",   // never due within the hour, whenever the test runs
             IsEnabled      = true,
             NextRunAt      = DateTime.UtcNow.AddMinutes(-1),
         });
