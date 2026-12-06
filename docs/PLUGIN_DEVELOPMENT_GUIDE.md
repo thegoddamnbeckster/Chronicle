@@ -138,6 +138,24 @@ assemblies into your plugin folder (the host supplies them; a second copy breaks
   "plugins that handle this type". Optional, but include it.
 * `background_tasks` entries have `task_id`, `display_name`, `description`, `default_cron`, `default_enabled` (see TVMaze).
 
+## All of the data
+
+**The rule for every plugin: get all of the data.** Whatever the source makes available and accessible is fetched and
+kept. Nothing is capped, trimmed, sampled or dropped because it is large, slow, rarely used or has no screen yet.
+
+* **How deep.** Take the subject, everything it is made of, and everyone and everything involved in those, with all the
+  metadata about each. For music: the artist or band, every album, every song on each album, and all of the people
+  involved in the album. The same shape applies to any type (a show, its seasons and episodes, and the people involved).
+* **Where it stops.** Do not branch from one subject to another. A person or company involved is fetched as itself (its
+  own profile, pictures, ids and other metadata); their other works, and the other artists, shows or books those lead
+  to, are not followed.
+* **Accessible** means the source's API and the data files it publishes. A limit on one route is a reason to look for
+  another.
+* **Gaps are stated.** Anything that cannot be obtained, or that the source's terms restrict, is named in the design and
+  told to the owner. Only the owner decides to leave something out.
+* A slow or heavy fetch runs in the background (see [PLUGIN_NEW_TYPE_CHECKLIST.md](PLUGIN_NEW_TYPE_CHECKLIST.md),
+  section 2, which has the checks that prove all of this).
+
 ## 6. A minimal metadata provider
 
 `ExampleMetadataProvider.cs`:
@@ -363,7 +381,7 @@ If you only want the plugin for yourself, skip steps 3-5 and use `plugins.allow_
 - [ ] If the source has a score: reported in its own scale with `rating_sources` declared (see "Reporting scores"); a rank or popularity is never reported as a rating
 - [ ] Only your DLL, `manifest.json` and third-party dependencies in the folder (no `Chronicle.*`, `Microsoft.*`, `System.*`)
 - [ ] `Configure` tolerates missing settings; `HealthCheckAsync` returns false (not an exception) when unconfigured
-- [ ] Every field the service gives you is returned, not trimmed
+- [ ] All of the data is fetched and kept (see "All of the data"): every field, the whole hierarchy, everyone involved; anything not obtainable is named in the design
 - [ ] No secrets in logs; no hard-coded paths, hosts or names
 - [ ] Rate limits respected; `CancellationToken` honoured
 - [ ] Tested with `--accept-plugin-changes` after the last rebuild, then loaded, configured and health-checked in the UI

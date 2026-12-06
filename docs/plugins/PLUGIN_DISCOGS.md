@@ -1,5 +1,7 @@
 # Chronicle.Plugin.Discogs — Design Document
 
+> **Superseded 2026-12-04** by [the new design](../plans/2026-12-04-discogs-plugin-design.md). The text below is the February sketch.
+
 **Plugin ID:** `chronicle.plugin.discogs`
 **Version:** 1.0.0
 **Media Types:** Music (`music`), Albums (`album`), Artists (`artist`)
