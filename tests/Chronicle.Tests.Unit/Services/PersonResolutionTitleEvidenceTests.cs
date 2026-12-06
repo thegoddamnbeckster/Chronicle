@@ -93,7 +93,8 @@ public sealed class PersonResolutionTitleEvidenceTests : IDisposable
 
         await Tmdb("Michael J. Fox", "tmdb:1399286", "ADR & Dubbing", null, title: _otherTitleId);
 
-        People.Should().Be(2, "a sound editor with the same name is not the actor");
+        People.Should().Be(1, "nothing yet says whether this is the actor or someone else, so no second record is made");
+        (await _db.MediaCredits.SingleAsync(c => c.ExternalPersonId == "tmdb:1399286")).PersonMediaItemId.Should().BeNull();
         (await _db.MediaExternalIds.AnyAsync(e => e.MediaItemId == actor.Id && e.Source == "tmdb")).Should().BeFalse();
     }
 
@@ -129,19 +130,21 @@ public sealed class PersonResolutionTitleEvidenceTests : IDisposable
 
         await Tmdb("Pat Doe", "tmdb:77", "Actor", "Sam");
 
-        People.Should().Be(2);
+        People.Should().Be(1);
+        (await _db.MediaCredits.SingleAsync(c => c.ExternalPersonId == "tmdb:77")).PersonMediaItemId.Should().BeNull();
     }
 
     [Fact]
-    public async Task ASecondPersonWithTheSameNameAndAnotherIdFromTheSameProvider_StaysSeparate()
+    public async Task ASecondIdFromTheSameProvider_IsNotAttachedToTheSameNamedPerson()
     {
         var actor = Person("Chris Evans", ("imdb", "imdb:nm0262635"));
         CreditedOnTitle(actor, _titleId, "imdb", "imdb:nm0262635", "Actor", "Steve Rogers");
         await Tmdb("Chris Evans", "tmdb:16828", "Actor", "Steve Rogers");   // joins the actor
 
-        await Tmdb("Chris Evans", "tmdb:55555", "Actor", "Bartender");      // another real Chris Evans: the actor already holds a TMDB id
+        await Tmdb("Chris Evans", "tmdb:55555", "Actor", "Bartender");      // maybe another Chris Evans: the actor already holds a TMDB id
 
-        People.Should().Be(2);
+        People.Should().Be(1);
+        (await _db.MediaCredits.SingleAsync(c => c.ExternalPersonId == "tmdb:55555")).PersonMediaItemId.Should().BeNull();
     }
 
     [Fact]

@@ -1387,7 +1387,7 @@ export default function MediaDetailPage({ embeddedId }: { embeddedId?: number } 
             <PluginFold foldKey={`media.${mediaId}.cast`} label={castLabel} defaultOpen>
               <div className={styles.peopleRow}>
                 {onScreenPeople.map(person => (
-                  <PersonCard key={person.id} person={person} fullName />
+                  <PersonCard key={person.id ?? `waiting:${person.name}`} person={person} fullName />
                 ))}
               </div>
             </PluginFold>
@@ -1553,7 +1553,7 @@ export default function MediaDetailPage({ embeddedId }: { embeddedId?: number } 
             <PluginFold foldKey={`media.${mediaId}.crew`} label="Crew">
               <div className={styles.peopleRow}>
                 {otherPeople.map(person => (
-                  <PersonCard key={person.id} person={person} fullName />
+                  <PersonCard key={person.id ?? `waiting:${person.name}`} person={person} fullName />
                 ))}
               </div>
             </PluginFold>

@@ -61,6 +61,11 @@ public static class Tunables
         "tuning.people.full_credits_days", "Metadata", "Refresh a person's full credits after",
         "A person's complete filmography is kept this long before it is fetched again.", 7, 1, 365, "days");
 
+    public static readonly TunableDefinition PeopleRecordsPerRun = new(
+        "tuning.people.records_per_run", "Metadata", "Person records fetched each night for waiting credits",
+        "A credit that could belong to more than one person waits until there is evidence. Each night this many provider records of such people are fetched, once each.",
+        500, 0, 20000, "records");
+
     public static readonly TunableDefinition YearConflictGap = new(
         "tuning.repair.year_conflict_gap", "Repairs", "Years apart that count as a contradiction",
         "Two years for the same thing (a file name against the confirmed release year, a provider's birth year against the trusted one) differing by this many years or more are treated as a real conflict.",
@@ -110,7 +115,7 @@ public static class Tunables
     [
         WatchedPercent, ActiveSessionSeconds, HistorySessionGapSeconds,
         EnrichmentRetryHours, EnrichmentPauseWaitSeconds, EnrichmentPauseWaitMaxMinutes, EnrichmentInPlaceWaitMinutes, EnrichmentOutageHours, ConfidenceThreshold, FullCreditsDays,
-        YearConflictGap, SeriesRecheckDays, SeriesChecksPerRun, SeriesFailureRetryDays, SeriesFailuresToStop,
+        YearConflictGap, PeopleRecordsPerRun, SeriesRecheckDays, SeriesChecksPerRun, SeriesFailureRetryDays, SeriesFailuresToStop,
         FetchMissingRetryMinutes, ImageCheckValidHours, ImageCheckInvalidMinutes, DeviceScanActiveMinutes,
         TypeMismatchMajorityPercent, TypeMismatchMinorityPercent,
     ];

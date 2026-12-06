@@ -77,7 +77,7 @@ public sealed class PersonResolutionBatchTests : IDisposable
         var credits = await db.MediaCredits.Where(c => c.MediaItemId == titleId && c.Source == source)
             .OrderBy(c => c.Id)
             .Select(c => new { c.PersonName, c.Role, c.CharacterName, c.BillingOrder, c.ExternalPersonId,
-                               Person = c.PersonMediaItem!.Name, PersonIsStub = c.PersonMediaItem.IsStub, c.PersonMediaItemId })
+                               Person = c.PersonMediaItem == null ? null : c.PersonMediaItem.Name, c.PersonMediaItemId })
             .ToListAsync();
         // Person identity normalised to "nth distinct person in credit order" so ids from two
         // separate databases compare.
@@ -136,17 +136,17 @@ public sealed class PersonResolutionBatchTests : IDisposable
             db => Person(db, "Keanu Reeves", ("imdb", "imdb:nm0000206")));
 
     [Fact]
-    public Task ExistingPersonByName_GetsTheId() =>
+    public Task ExistingPersonByNameAlone_TheCreditWaits() =>
         AssertSameAsOneAtATime([C("Keanu Reeves", "imdb:nm0000206")], "imdb",
             db => Person(db, "Keanu Reeves", ("tmdb", "tmdb:6384")));
 
     [Fact]
-    public Task ExistingSameNamedPersonWithADifferentIdFromThisSource_IsRefused() =>
+    public Task ExistingSameNamedPersonWithADifferentIdFromThisSource_TheCreditWaits() =>
         AssertSameAsOneAtATime([C("Brian Johnson", "imdb:nm0000777")], "imdb",
             db => Person(db, "Brian Johnson", ("imdb", "imdb:nm0000555")));
 
     [Fact]
-    public Task LooseNameMatch_IsUsed() =>
+    public Task LooseNameMatch_CountsAsTheSameName() =>
         AssertSameAsOneAtATime([C("Jean Luc Godard", "imdb:nm0000419")], "imdb",
             db => Person(db, "Jean-Luc Godard"));
 

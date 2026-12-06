@@ -122,6 +122,19 @@ public class PersonIdentitySplitServiceTests
     }
 
     [Fact]
+    public async Task Split_TellsTheDuplicatesPassTheTwoAreDifferentPeople()
+    {
+        var (db, svc, res, _) = Setup();
+        await using var _ = db;
+        var person = await SeedPersonAsync(db, Json("1981-06-13", "1966 births"));
+
+        await svc.SplitAsync(db, res.Object, person.Id, 1981, 1966, default);
+
+        var dismissal = Assert.Single(db.MediaItemDuplicateDismissals.ToList());
+        Assert.Equal(person.Id, Math.Min(dismissal.ItemAId, dismissal.ItemBId));
+    }
+
+    [Fact]
     public async Task Split_PosterPinOnMovedPhoto_TravelsWithThePhoto()
     {
         var (db, svc, res, _) = Setup();

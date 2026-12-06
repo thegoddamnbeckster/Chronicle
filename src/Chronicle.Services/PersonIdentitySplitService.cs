@@ -181,7 +181,7 @@ public sealed class PersonIdentitySplitService(
                 {
                     if (await UserMergedArticleAsync(db, row.Id, ct)) { keptMerged++; continue; }
                     var created = await SplitAsync(db, resolution, row.Id, trusted, wiki, ct);
-                    if (created) split++; else detached++;
+                    if (created == true) split++; else if (created == false) detached++;
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
@@ -205,8 +205,7 @@ public sealed class PersonIdentitySplitService(
     {
         if (!TryDetectConflict(person.MetadataJson, out var trusted, out var wiki)) return false;
         if (await UserMergedArticleAsync(db, person.Id, ct)) return false;
-        await SplitAsync(db, resolution, person.Id, trusted, wiki, ct);
-        return true;
+        return await SplitAsync(db, resolution, person.Id, trusted, wiki, ct) is not null;
     }
 
     /// <summary>The string value of a JSON node, or null when it is absent or not a string --
@@ -214,9 +213,10 @@ public sealed class PersonIdentitySplitService(
     private static string? StringOf(JsonNode? node) =>
         node is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
 
-    /// <summary>Returns true when a new person record was created, false when the article was
-    /// already owned by another record and was only detached from this one.</summary>
-    internal async Task<bool> SplitAsync(
+    /// <summary>Returns true when a new person record was created; false when the article went to (or was already owned by)
+    /// another record; null when nothing was changed because someone of that name might be the article's subject and nothing
+    /// yet says whether they are -- it is looked at again on the next run.</summary>
+    internal async Task<bool?> SplitAsync(
         ChronicleDbContext db, IMetadataResolutionService resolution,
         int personId, int trustedYear, int wikipediaYear, CancellationToken ct)
     {
@@ -240,13 +240,32 @@ public sealed class PersonIdentitySplitService(
             .Where(e => e.Source == NameDerivedSource && articleIds.Contains(e.ExternalId) && e.MediaItemId != personId)
             .Select(e => (int?)e.MediaItemId).FirstOrDefaultAsync(ct);
 
+        // No record holds the article yet. Before making one for its subject, look for them: the same never-a-second-record
+        // rule every credit follows.
+        MediaItem? subject = null;
+        var namesakes = new List<MediaItem>();
+        if (existingOwner is null)
+        {
+            var articleName = StringOf(wikiPartition["title"]) is { Length: > 0 } at ? at : person.Name;
+            namesakes = await PersonResolutionService.NamesakesAsync(db, person.MediaTypeId, articleName, personId, ct);
+            var bornThen = namesakes.Where(n => n.BirthDate?.Year == wikipediaYear).ToList();
+            if (bornThen.Count == 1) subject = bornThen[0];
+            else if (namesakes.Any(n => n.BirthDate is not { } b || Math.Abs(b.Year - wikipediaYear) < MinYearGap))
+            {
+                logger.LogInformation(
+                    "Person identity split: person {PersonId} carries an article born {WikiYear}, but {Count} person(s) of that name may be its subject; left unchanged",
+                    personId, wikipediaYear, namesakes.Count);
+                return null;
+            }
+        }
+
         MediaItem? stub = null;
         JsonObject? stubOverrides = null;
         var movedUrls = wikiHeadshots.Select(h => h.Url).ToHashSet(StringComparer.OrdinalIgnoreCase);
         if (StringOf(wikiPartition["posterUrl"]) is { Length: > 0 } wikiPoster)
             movedUrls.Add(wikiPoster);
 
-        if (existingOwner is null)
+        if (existingOwner is null && subject is null)
         {
             var stubName = StringOf(wikiPartition["title"]) is { Length: > 0 } t ? t : person.Name;
             stub = new MediaItem
@@ -295,15 +314,31 @@ public sealed class PersonIdentitySplitService(
             if (overrides.Count == 0) root.Remove("_overrides");
         }
 
+        if (subject is not null)
+        {
+            var theirs = JsonNode.Parse(subject.MetadataJson ?? "{}") as JsonObject ?? new JsonObject();
+            theirs[NameDerivedPluginId] ??= wikiPartition.DeepClone();
+            subject.MetadataJson = theirs.ToJsonString();
+            subject.UpdatedAt = DateTime.UtcNow;
+        }
+        var target = stub ?? subject;
+        var targetHasEnrichment = subject is not null && await db.MediaEnrichments
+            .AnyAsync(e => e.MediaItemId == subject.Id && e.PluginId == NameDerivedPluginId, ct);
+
         root.Remove(NameDerivedPluginId);
         person.MetadataJson = root.ToJsonString();
         person.UpdatedAt    = DateTime.UtcNow;
 
-        if (stub is not null)
+        var movesEnrichment = target is not null && !targetHasEnrichment;
+        if (target is not null)
         {
-            foreach (var e in wikiExtIds) e.MediaItem = stub;
-            foreach (var h in wikiHeadshots) h.PersonMediaItem = stub;
-            if (wikiEnrichment is not null) wikiEnrichment.MediaItem = stub;
+            foreach (var e in wikiExtIds) e.MediaItem = target;
+            var theirPhotos = subject is null ? [] : (await db.PersonHeadshots.Where(h => h.PersonMediaItemId == subject.Id)
+                .Select(h => h.Url).ToListAsync(ct)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var h in wikiHeadshots)
+                if (theirPhotos.Contains(h.Url)) db.PersonHeadshots.Remove(h);
+                else h.PersonMediaItem = target;
+            if (wikiEnrichment is not null && movesEnrichment) wikiEnrichment.MediaItem = target;
         }
         else
         {
@@ -311,7 +346,7 @@ public sealed class PersonIdentitySplitService(
             db.PersonHeadshots.RemoveRange(wikiHeadshots);
         }
 
-        if (stub is not null || wikiEnrichment is null)
+        if (movesEnrichment || wikiEnrichment is null)
         {
             // Fresh Pending row: search again, this time with the trusted birth year as a hard hint.
             db.MediaEnrichments.Add(new MediaItemEnrichment
@@ -326,17 +361,25 @@ public sealed class PersonIdentitySplitService(
             // same wrong article can't be re-attached on the next pass and loop.
             wikiEnrichment.Status       = EnrichmentStatus.Skipped;
             wikiEnrichment.ExternalId   = null;
-            wikiEnrichment.ErrorMessage = $"Wikipedia article born {wikipediaYear} conflicts with trusted birth year {trustedYear}; owned by person {existingOwner}.";
+            wikiEnrichment.ErrorMessage = $"Wikipedia article born {wikipediaYear} conflicts with trusted birth year {trustedYear}; owned by person {existingOwner ?? subject?.Id}.";
         }
 
         await db.SaveChangesAsync(ct);
 
+        // The two have just been told apart: say so, or the nightly resolver merges them back and the next pass splits again.
+        if (target is not null)
+        {
+            var (a, b) = (Math.Min(personId, target.Id), Math.Max(personId, target.Id));
+            if (!await db.MediaItemDuplicateDismissals.AnyAsync(d => d.ItemAId == a && d.ItemBId == b, ct))
+                db.MediaItemDuplicateDismissals.Add(new MediaItemDuplicateDismissal { ItemAId = a, ItemBId = b, DismissedAt = DateTime.UtcNow });
+        }
+
         await db.Entry(person).Reference(p => p.MediaType).LoadAsync(ct);
         await resolution.ResolveAsync(person, db, ct);
-        if (stub is not null)
+        if (target is not null)
         {
-            await db.Entry(stub).Reference(p => p.MediaType).LoadAsync(ct);
-            await resolution.ResolveAsync(stub, db, ct);
+            await db.Entry(target).Reference(p => p.MediaType).LoadAsync(ct);
+            await resolution.ResolveAsync(target, db, ct);
         }
         await db.SaveChangesAsync(ct);
 
@@ -344,7 +387,9 @@ public sealed class PersonIdentitySplitService(
             "Person identity split: person {PersonId} \"{Name}\" -- Wikipedia article (born {WikiYear}) conflicts with trusted birth year {Trusted}; " +
             "{Outcome}",
             personId, person.Name, wikipediaYear, trustedYear,
-            stub is not null ? $"moved onto new person {stub.Id}" : $"detached (already owned by person {existingOwner})");
+            stub is not null ? $"moved onto new person {stub.Id}"
+            : subject is not null ? $"moved onto person {subject.Id}"
+            : $"detached (already owned by person {existingOwner})");
 
         return stub is not null;
     }

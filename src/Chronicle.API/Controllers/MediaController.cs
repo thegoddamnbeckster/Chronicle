@@ -348,6 +348,20 @@ namespace Chronicle.API.Controllers
                     x.Roles.ToList(), x.CharacterName))
                 .ToList();
 
+            // Credits whose person cannot yet be told apart from someone else are still credits: the names are listed, without
+            // a person to open. A name already listed above (another provider's credit that was placed) is not repeated.
+            var waiting = await _context.MediaCredits.AsNoTracking()
+                .Where(c => c.MediaItemId == id && c.PersonMediaItemId == null && c.PersonName != "")
+                .OrderBy(c => c.BillingOrder ?? int.MaxValue).ThenBy(c => c.Id)
+                .ToListAsync(ct);
+            var listed = dtos.Select(d => Chronicle.Core.Helpers.MediaItemNormalizer.NormalizeNameLoose(d.Name)).ToHashSet();
+            dtos.AddRange(waiting
+                .GroupBy(c => Chronicle.Core.Helpers.MediaItemNormalizer.NormalizeNameLoose(c.PersonName))
+                .Where(g => !listed.Contains(g.Key))
+                .Select(g => new PersonListItemDto(
+                    null, g.First().PersonName, null, null, null, g.Select(c => c.Role).Distinct().ToList(),
+                    g.Select(c => c.CharacterName).FirstOrDefault(n => !string.IsNullOrWhiteSpace(n)))));
+
             return Ok(ApiResponse<List<PersonListItemDto>>.Ok(dtos));
         }
 

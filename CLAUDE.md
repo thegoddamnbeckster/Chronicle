@@ -271,6 +271,24 @@ Windows (EF9 takes an exclusive SQLite lock — see the comment in `Program.cs`)
 it. `Program.cs` applies pending migrations at API startup, so just run
 `RunTestEnvironment.ps1`.
 
+## People: never a second record
+
+Every automatic path that can create a person goes through one gate (`PersonResolutionService.Gate.cs`; design
+`docs/plans/2026-12-05-discogs-host-changes.md` s.8a). Key invariants:
+
+- **A new person only when it is certain nobody is them**: no candidate under any name key (`PersonNameKeys`, table
+  `person_name_keys`, kept by `ChronicleDbContext` on every name or alias change), or every candidate proven not to be.
+  Otherwise the credit **waits** (`media_credits.person_media_item_id` null) and the title shows the name without a link.
+- A name alone never attaches a credit's id to a person. A credit with no id links only to a single namesake.
+- A provider's record counts only if it bears one of the names it was asked about under, and a person is asked for in the
+  provider's own id form (`ExternalIdPolicies.AsProviderWrites`). Cross-references on a person are never written in a
+  provider's title format. Dates that differ without being years apart neither link nor create.
+- **Matching rests on no one plugin** (a test fails if the matching code names one): names, ids, cross-references, dates,
+  photos, titles and filmographies, with evidence taken from whichever providers know either side.
+- Waiting credits are retried when their title gains credits and nightly (Duplicate Maintenance), which also fetches
+  provider records for them, once each (`tuning.people.records_per_run`).
+- A bulk update that renames people bypasses the name keys: add the keys in the same change.
+
 ## Adding by hand
 
 Key invariants (see `DescendantsService`, `ShowStructureService`, `FileScanService.AddFromSearchAsync`):

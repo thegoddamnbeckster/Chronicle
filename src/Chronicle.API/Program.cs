@@ -308,6 +308,7 @@ builder.Services.AddSingleton<UnknownSeriesRepairService>();
 builder.Services.AddSingleton<BookTitleFragmentRepairService>();
 builder.Services.AddSingleton<LegacyNfoPurgeService>();
 builder.Services.AddSingleton<NormalizedNameLooseBackfillService>();
+builder.Services.AddSingleton<PersonNameKeyBackfillService>();
 builder.Services.AddSingleton<SeriesNameFragmentRepairService>();
 builder.Services.AddSingleton<PersonFullCreditsService>();
 builder.Services.AddSingleton<MovieExternalIdRepairService>();
@@ -558,6 +559,10 @@ using (var scope = app.Services.CreateScope())
         // One-time recompute of the loose name key for rows saved before it folded diacritics, so
         // "Córdova"/"Cordova" duplicates become visible to the duplicate scan. No-op after the first run.
         await app.Services.GetRequiredService<NormalizedNameLooseBackfillService>().RunOnceAsync();
+
+        // The name keys that find everyone a credit might be, for people stored before the keys existed. Before anything can
+        // record a credit; a no-op after the first run.
+        await app.Services.GetRequiredService<PersonNameKeyBackfillService>().RunOnceAsync();
 
         // NOTE: media_enrichment seeding from external IDs (SeedEnrichmentRowsFromExternalIdsAsync)
         // deliberately does NOT run here. Its per-plugin media-type filter depends on

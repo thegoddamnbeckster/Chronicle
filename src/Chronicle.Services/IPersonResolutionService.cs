@@ -6,13 +6,10 @@ namespace Chronicle.Services;
 public interface IPersonResolutionService
 {
     /// <summary>
-    /// Resolves (creating a stub if necessary) the "people"-type MediaItem this single credit
-    /// belongs to, records any newly-supplied external id / headshot against that person, and
-    /// writes the media_credits row itself. See PersonResolutionService's own doc for the full
-    /// algorithm. Does NOT delete any existing credit rows for (titleMediaItemId, source) —
-    /// callers doing a full re-sync of a title's credits (mirroring
-    /// SyncOrchestrationService.FetchAndStoreCreditsAsync's own pattern) must clear those first,
-    /// once, before calling this per credit.
+    /// Records one credit: finds the person it belongs to (or creates one, only when nobody here can be them), records any
+    /// newly supplied id and photo, and adds the media_credits row. When the person cannot be told apart from someone already
+    /// here the row is added with no person and waits. Does NOT delete existing rows for (titleMediaItemId, source); a caller
+    /// re-recording a title's credits clears those first, once.
     /// </summary>
     Task ResolveAndRecordCreditAsync(
         ChronicleDbContext db,
@@ -41,15 +38,23 @@ public interface IPersonResolutionService
         CancellationToken ct = default);
 
     /// <summary>
-    /// Steps 1-4 only: resolves (creating a stub if necessary) the person, records a newly-
-    /// supplied external id, and returns it -- WITHOUT writing/touching any media_credits row.
-    /// For a caller that already has an existing credit row it just wants to point at the
-    /// resolved person (the one-time startup backfill of pre-existing Trakt-sourced rows), not
-    /// one adding a brand-new credit.
+    /// The person for a name (and id) with no credit row involved, by the same rules; null when they cannot be placed.
     /// </summary>
-    Task<MediaItem> ResolvePersonOnlyAsync(
+    Task<MediaItem?> ResolvePersonOnlyAsync(
         ChronicleDbContext db, string personName, string? externalPersonId, string source,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// Tries waiting credits again, for the given titles or (null) all of them. Returns how many found their person. A full
+    /// pass clears the context's change tracker as it goes.
+    /// </summary>
+    Task<int> RetryWaitingCreditsAsync(ChronicleDbContext db, IReadOnlyCollection<int>? titleIds, CancellationToken ct = default);
+
+    /// <summary>
+    /// Fetches, once each, the provider's own record of people whose credits are waiting, up to <paramref name="maxRecords"/>.
+    /// Returns how many were fetched.
+    /// </summary>
+    Task<int> GatherEvidenceAsync(ChronicleDbContext db, int maxRecords, CancellationToken ct = default);
 
     /// <summary>
     /// Feed path 1 of the design doc's Section 1.5: a person's own enrichment (Wikipedia's bio

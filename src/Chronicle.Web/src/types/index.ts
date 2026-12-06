@@ -208,6 +208,10 @@ export interface PersonListItem {
   characterName?: string | null
 }
 
+/** One entry of a title's cast and crew. `id` is null for a credit that cannot yet be told apart from another person of the
+ * same name: it is shown as a name, with no person page to open. */
+export type TitlePerson = Omit<PersonListItem, 'id'> & { id: number | null }
+
 export interface PersonCredit {
   mediaItemId: number
   name: string

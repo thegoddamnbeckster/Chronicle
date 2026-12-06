@@ -123,6 +123,19 @@ public static class ExternalIdPolicies
         return (callerSource, id);
     }
 
+    /// <summary>
+    /// A stored id turned back into the form its provider writes and reads: the provider's own stored-prefix rewrites, undone.
+    /// For asking about an item whose kind the stored form no longer shows (a person filed under the credit id).
+    /// </summary>
+    public static string AsProviderWrites(string source, string storedId)
+    {
+        if (Find(source) is { } policy)
+            foreach (var (from, to) in policy.StoredPrefixRewrites)
+                if (storedId.StartsWith(to, StringComparison.OrdinalIgnoreCase))
+                    return from + storedId[to.Length..];
+        return storedId;
+    }
+
     /// <summary>True when the provider declared this id unusable and it must not be stored.</summary>
     public static bool IsRefused(string? source, string id) =>
         Find(source)?.RefusedIdPattern is { Length: > 0 } pattern && IsMatch(pattern, id);

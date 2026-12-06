@@ -15,7 +15,7 @@ namespace Chronicle.Data.Migrations
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "9.0.20");
+            modelBuilder.HasAnnotation("ProductVersion", "9.0.23");
 
             modelBuilder.Entity("Chronicle.Core.Models.ApiToken", b =>
                 {
@@ -401,6 +401,10 @@ namespace Chronicle.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT")
                         .HasColumnName("person_name");
+
+                    b.Property<string>("ProfileImageUrl")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("profile_image_url");
 
                     b.Property<string>("Role")
                         .IsRequired()
@@ -1173,6 +1177,46 @@ namespace Chronicle.Data.Migrations
                     b.ToTable("password_reset_tokens", (string)null);
                 });
 
+            modelBuilder.Entity("Chronicle.Core.Models.PersonEvidenceRecord", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CreditsJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("credits_json");
+
+                    b.Property<string>("ExternalId")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("external_id");
+
+                    b.Property<DateTime>("FetchedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("fetched_at");
+
+                    b.Property<string>("RecordJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("record_json");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("source");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Source", "ExternalId")
+                        .IsUnique()
+                        .HasDatabaseName("idx_person_evidence_unique");
+
+                    b.ToTable("person_evidence_records", (string)null);
+                });
+
             modelBuilder.Entity("Chronicle.Core.Models.PersonHeadshot", b =>
                 {
                     b.Property<int>("Id")
@@ -1215,6 +1259,24 @@ namespace Chronicle.Data.Migrations
                         .HasDatabaseName("idx_person_headshots_unique");
 
                     b.ToTable("person_headshots", (string)null);
+                });
+
+            modelBuilder.Entity("Chronicle.Core.Models.PersonNameKey", b =>
+                {
+                    b.Property<int>("PersonItemId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("person_item_id");
+
+                    b.Property<string>("Key")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("key");
+
+                    b.HasKey("PersonItemId", "Key");
+
+                    b.HasIndex("Key")
+                        .HasDatabaseName("idx_person_name_keys_key");
+
+                    b.ToTable("person_name_keys", (string)null);
                 });
 
             modelBuilder.Entity("Chronicle.Core.Models.PersonProviderCredit", b =>
@@ -1953,6 +2015,17 @@ namespace Chronicle.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("PersonMediaItem");
+                });
+
+            modelBuilder.Entity("Chronicle.Core.Models.PersonNameKey", b =>
+                {
+                    b.HasOne("Chronicle.Core.Models.MediaItem", "Person")
+                        .WithMany()
+                        .HasForeignKey("PersonItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Person");
                 });
 
             modelBuilder.Entity("Chronicle.Core.Models.PersonProviderCredit", b =>

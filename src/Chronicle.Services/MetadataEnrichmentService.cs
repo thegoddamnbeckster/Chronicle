@@ -3772,6 +3772,9 @@ public class MetadataEnrichmentService(
         await personResolutionService.ResolveAndRecordCreditsAsync(db, item.Id, credits, source, ct);
 
         await db.SaveChangesAsync(ct);
+
+        // These credits are new evidence about the title: another provider's credit that was waiting may now be placeable.
+        await personResolutionService.RetryWaitingCreditsAsync(db, [item.Id], ct);
     }
 
     // ── EnrichItemCoreAsync (item overload — thin wrapper) ─────────────────────

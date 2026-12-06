@@ -42,12 +42,12 @@ public class PersonResolutionServiceTests : IDisposable
         await _db.SaveChangesAsync();
 
         person.Should().NotBeNull();
-        person.IsStub.Should().BeTrue();
-        person.MediaTypeId.Should().Be(1);
-        person.HierarchyLevel.Should().Be(0);
-        person.NormalizedName.Should().Be("anson mount");
+        person!.IsStub.Should().BeTrue();
+        person!.MediaTypeId.Should().Be(1);
+        person!.HierarchyLevel.Should().Be(0);
+        person!.NormalizedName.Should().Be("anson mount");
 
-        var extId = await _db.MediaExternalIds.SingleAsync(x => x.MediaItemId == person.Id);
+        var extId = await _db.MediaExternalIds.SingleAsync(x => x.MediaItemId == person!.Id);
         extId.Source.Should().Be("tmdb");
         extId.ExternalId.Should().Be("tmdb:12345");
     }
@@ -58,7 +58,7 @@ public class PersonResolutionServiceTests : IDisposable
         var first = await _svc.ResolvePersonOnlyAsync(_db, "Anson Mount", "tmdb:12345", "tmdb", default);
         var second = await _svc.ResolvePersonOnlyAsync(_db, "Anson Mount", "tmdb:12345", "tmdb", default);
 
-        second.Id.Should().Be(first.Id);
+        second!.Id.Should().Be(first!.Id);
         (await _db.MediaItems.CountAsync(m => m.MediaTypeId == 1)).Should().Be(1);
     }
 
@@ -70,7 +70,7 @@ public class PersonResolutionServiceTests : IDisposable
         // resolves via NormalizedName, not a new stub.
         var second = await _svc.ResolvePersonOnlyAsync(_db, "anson  mount", null, "wikipedia", default);
 
-        second.Id.Should().Be(first.Id);
+        second!.Id.Should().Be(first!.Id);
         (await _db.MediaItems.CountAsync(m => m.MediaTypeId == 1)).Should().Be(1);
     }
 
@@ -91,25 +91,23 @@ public class PersonResolutionServiceTests : IDisposable
         var second = await _svc.ResolvePersonOnlyAsync(_db, "Cee Lo Green", null, "tmdb", default);
         await _db.SaveChangesAsync();
 
-        second.Id.Should().Be(first.Id);
+        second!.Id.Should().Be(first!.Id);
         (await _db.MediaItems.CountAsync(m => m.MediaTypeId == 1)).Should().Be(1);
     }
 
     [Fact]
-    public async Task ResolvePersonOnlyAsync_LooseMatchSameSourceConflictingId_CreatesSeparatePersonInsteadOfMerging()
+    public async Task ResolvePersonOnlyAsync_LooseMatchSameSourceConflictingId_NeitherMergesNorDuplicates()
     {
-        // The Step 2b loose-name fallback must carry the exact same same-source-conflict guard
-        // as Step 2's exact match -- otherwise it would just be a second, easier way to
-        // reproduce the Brian Johnson conflation (two different real people who happen to share
-        // a name, differing only in whitespace, must not be silently merged).
+        // Two different ids from one provider under one name must not merge on the name; and until something says they are two
+        // people, no second record is made either.
         var first = await _svc.ResolvePersonOnlyAsync(_db, "CeeLo Green", "tmdb:111", "tmdb", default);
         await _db.SaveChangesAsync();
 
         var second = await _svc.ResolvePersonOnlyAsync(_db, "Cee Lo Green", "tmdb:222", "tmdb", default);
-        await _db.SaveChangesAsync();
 
-        second.Id.Should().NotBe(first.Id);
-        (await _db.MediaItems.CountAsync(m => m.MediaTypeId == 1)).Should().Be(2);
+        second.Should().BeNull();
+        (await _db.MediaItems.CountAsync(m => m.MediaTypeId == 1)).Should().Be(1);
+        (await _db.MediaExternalIds.SingleAsync(x => x.MediaItemId == first!.Id)).ExternalId.Should().Be("tmdb:111");
     }
 
     [Fact]
@@ -140,71 +138,51 @@ public class PersonResolutionServiceTests : IDisposable
         await dbA.SaveChangesAsync();
         await dbB.SaveChangesAsync();
 
-        results[0].Id.Should().Be(results[1].Id);
+        // Whichever went first made the record; the other either joined it or is waiting. Never two.
+        results.OfType<MediaItem>().Select(p => p.Id).Distinct().Should().ContainSingle();
         (await dbA.MediaItems.CountAsync(m => m.MediaTypeId == 1)).Should().Be(1);
     }
 
     [Fact]
-    public async Task ResolvePersonOnlyAsync_SameSourceConflictingId_CreatesSeparatePersonInsteadOfMerging()
+    public async Task ResolvePersonOnlyAsync_SameSourceConflictingId_NeverAttachesTheSecondIdOnTheName()
     {
-        // Regression test for a confirmed live incident: "Brian Johnson" the VFX artist
-        // (tmdb:9402) and "Brian Johnson" the AC/DC singer (tmdb:84008) are two different real
-        // people who share an exact name. The singer's credit has no id on file yet for this
-        // name, so it would fall through to a name-only match -- but it DOES carry its own tmdb
-        // id, which conflicts with the id already recorded against the name match. That's the
-        // signal: don't merge, create a separate person.
+        // Live incident: "Brian Johnson" the VFX artist (tmdb:9402) and the singer (tmdb:84008) share a name. The second id must
+        // not be welded onto the first; whether the singer gets a record of their own waits for the provider's record.
         var artist = await _svc.ResolvePersonOnlyAsync(_db, "Brian Johnson", "tmdb:9402", "tmdb", default);
-        await _db.SaveChangesAsync();
 
         var singer = await _svc.ResolvePersonOnlyAsync(_db, "Brian Johnson", "tmdb:84008", "tmdb", default);
-        await _db.SaveChangesAsync();
 
-        singer.Id.Should().NotBe(artist.Id);
-        (await _db.MediaItems.CountAsync(m => m.MediaTypeId == 1)).Should().Be(2);
-
-        var singerExtId = await _db.MediaExternalIds.SingleAsync(x => x.MediaItemId == singer.Id);
-        singerExtId.ExternalId.Should().Be("tmdb:84008");
+        singer.Should().BeNull();
+        (await _db.MediaItems.CountAsync(m => m.MediaTypeId == 1)).Should().Be(1);
+        (await _db.MediaExternalIds.SingleAsync(x => x.MediaItemId == artist!.Id)).ExternalId.Should().Be("tmdb:9402");
     }
 
     [Fact]
-    public async Task ResolvePersonOnlyAsync_SameSourceConflictingId_WithinOneUnsavedBatch_StillCreatesSeparatePerson()
+    public async Task ResolveAndRecordCreditsAsync_TwoIdsForOneNameInOneList_AreNeverWeldedTogether()
     {
-        // Root-caused live (2026-09-18): the real caller, MetadataEnrichmentService.
-        // ResolveCreditsAsync, resolves an ENTIRE title's cast+crew list in a loop against one
-        // DbContext and calls SaveChangesAsync exactly ONCE at the end -- it never saves between
-        // individual credits the way the sibling test above does. The previous guard only
-        // queried the database, so when a single title's own credit list happened to include two
-        // different real people sharing an exact name (routine once a title has dozens of crew),
-        // the first one's external id sat as a pending, unsaved MediaExternalId when the second
-        // one's guard query ran and the database-only check missed it -- silently merging them.
-        // Confirmed live: 2,519 "people" items ended up with multiple conflicting same-source
-        // external ids this way. No SaveChangesAsync between the two calls below, matching
-        // production's real batching, unlike the sibling test above.
-        var artist = await _svc.ResolvePersonOnlyAsync(_db, "Brian Johnson", "tmdb:9402", "tmdb", default);
-        var singer = await _svc.ResolvePersonOnlyAsync(_db, "Brian Johnson", "tmdb:84008", "tmdb", default);
+        // Root-caused live (2026-09-18): one title's own list held two different people of one name, and the second id was
+        // merged onto the first because nothing had been saved yet.
+        await _svc.ResolveAndRecordCreditsAsync(_db, 99,
+            [new CreditToRecord("Brian Johnson", "tmdb:9402", null, "Editor", null, 0),
+             new CreditToRecord("Brian Johnson", "tmdb:84008", null, "Composer", null, 1)], "tmdb");
         await _db.SaveChangesAsync();
 
-        singer.Id.Should().NotBe(artist.Id,
-            "two different real people sharing a name must not merge just because neither credit was saved yet");
-        (await _db.MediaItems.CountAsync(m => m.MediaTypeId == 1)).Should().Be(2);
+        var person = await _db.MediaItems.SingleAsync(m => m.MediaTypeId == 1);
+        (await _db.MediaExternalIds.SingleAsync(x => x.MediaItemId == person!.Id)).ExternalId.Should().Be("tmdb:9402");
+        (await _db.MediaCredits.SingleAsync(c => c.ExternalPersonId == "tmdb:84008")).PersonMediaItemId.Should().BeNull();
     }
 
     [Fact]
-    public async Task ResolvePersonOnlyAsync_NewIdFromDifferentSource_StillMergesIntoNameMatch()
+    public async Task ResolvePersonOnlyAsync_ANewIdFromAnotherSource_WithOnlyTheName_Waits()
     {
-        // The conflict check is scoped to the SAME source as the incoming credit -- a person
-        // enriched via TMDB first, then later credited via a source that's never supplied an id
-        // for them before (e.g. Wikipedia), is routine multi-source enrichment, not a collision.
-        // Must keep resolving onto the existing person, not fragment it.
+        // A name alone is not enough to attach an id (a different person of the same name), and not enough to make a second record.
         var person = await _svc.ResolvePersonOnlyAsync(_db, "Anson Mount", "tmdb:12345", "tmdb", default);
-        await _db.SaveChangesAsync();
 
         var again = await _svc.ResolvePersonOnlyAsync(_db, "Anson Mount", "wikipedia:en:Anson_Mount", "wikipedia", default);
-        await _db.SaveChangesAsync();
 
-        again.Id.Should().Be(person.Id);
+        again.Should().BeNull();
         (await _db.MediaItems.CountAsync(m => m.MediaTypeId == 1)).Should().Be(1);
-        (await _db.MediaExternalIds.CountAsync(x => x.MediaItemId == person.Id)).Should().Be(2);
+        (await _db.MediaExternalIds.CountAsync(x => x.MediaItemId == person!.Id)).Should().Be(1);
     }
 
     [Fact]
@@ -224,8 +202,8 @@ public class PersonResolutionServiceTests : IDisposable
 
         var person = await _svc.ResolvePersonOnlyAsync(_db, "Some Person", "tmdb:12345", "tmdb", default);
 
-        person.Id.Should().NotBe(movie.Id);
-        person.MediaTypeId.Should().Be(1);
+        person!.Id.Should().NotBe(movie.Id);
+        person!.MediaTypeId.Should().Be(1);
     }
 
     [Fact]
@@ -241,7 +219,7 @@ public class PersonResolutionServiceTests : IDisposable
         var person = await _svc.ResolvePersonOnlyAsync(db2, "Anson Mount", null, "wikipedia", default);
 
         var mediaType = await db2.MediaTypes.SingleAsync(t => t.Name == "people");
-        person.MediaTypeId.Should().Be(mediaType.Id);
+        person!.MediaTypeId.Should().Be(mediaType.Id);
         mediaType.IsTrackable.Should().BeFalse();
     }
 
@@ -281,12 +259,12 @@ public class PersonResolutionServiceTests : IDisposable
         var person = await _svc.ResolvePersonOnlyAsync(_db, "Keanu Reeves", "tmdb:6384", "tmdb", default);
         await _db.SaveChangesAsync();
 
-        await _svc.RecordOwnPortraitAsync(_db, person,
+        await _svc.RecordOwnPortraitAsync(_db, person!,
             [("https://image.tmdb.org/t/p/original/keanu.jpg", "https://image.tmdb.org/t/p/w500/keanu.jpg")],
             "tmdb", default);
         await _db.SaveChangesAsync();
 
-        var headshot = await _db.PersonHeadshots.SingleAsync(h => h.PersonMediaItemId == person.Id);
+        var headshot = await _db.PersonHeadshots.SingleAsync(h => h.PersonMediaItemId == person!.Id);
         headshot.Url.Should().Be("https://image.tmdb.org/t/p/original/keanu.jpg");
         headshot.ThumbnailUrl.Should().Be("https://image.tmdb.org/t/p/w500/keanu.jpg");
         headshot.Source.Should().Be("tmdb");
@@ -301,14 +279,14 @@ public class PersonResolutionServiceTests : IDisposable
         var person = await _svc.ResolvePersonOnlyAsync(_db, "Keanu Reeves", "tmdb:6384", "tmdb", default);
         await _db.SaveChangesAsync();
 
-        await _svc.RecordOwnPortraitAsync(_db, person,
+        await _svc.RecordOwnPortraitAsync(_db, person!,
             [("https://image.tmdb.org/a.jpg", (string?)null),
              ("https://image.tmdb.org/b.jpg", null),
              ("https://image.tmdb.org/c.jpg", null)],
             "tmdb", default);
         await _db.SaveChangesAsync();
 
-        (await _db.PersonHeadshots.CountAsync(h => h.PersonMediaItemId == person.Id)).Should().Be(3);
+        (await _db.PersonHeadshots.CountAsync(h => h.PersonMediaItemId == person!.Id)).Should().Be(3);
     }
 
     [Fact]
@@ -317,12 +295,12 @@ public class PersonResolutionServiceTests : IDisposable
         var person = await _svc.ResolvePersonOnlyAsync(_db, "Keanu Reeves", "tmdb:6384", "tmdb", default);
         await _db.SaveChangesAsync();
 
-        await _svc.RecordOwnPortraitAsync(_db, person, [("https://image.tmdb.org/t/p/h632/keanu.jpg", (string?)null)], "tmdb", default);
+        await _svc.RecordOwnPortraitAsync(_db, person!, [("https://image.tmdb.org/t/p/h632/keanu.jpg", (string?)null)], "tmdb", default);
         await _db.SaveChangesAsync();
-        await _svc.RecordOwnPortraitAsync(_db, person, [("https://image.tmdb.org/t/p/h632/keanu.jpg", (string?)null)], "tmdb", default);
+        await _svc.RecordOwnPortraitAsync(_db, person!, [("https://image.tmdb.org/t/p/h632/keanu.jpg", (string?)null)], "tmdb", default);
         await _db.SaveChangesAsync();
 
-        (await _db.PersonHeadshots.CountAsync(h => h.PersonMediaItemId == person.Id)).Should().Be(1);
+        (await _db.PersonHeadshots.CountAsync(h => h.PersonMediaItemId == person!.Id)).Should().Be(1);
     }
 
     [Fact]
@@ -340,7 +318,7 @@ public class PersonResolutionServiceTests : IDisposable
             "tmdb", default);
         await _db.SaveChangesAsync();
 
-        (await _db.PersonHeadshots.CountAsync(h => h.PersonMediaItemId == person.Id)).Should().Be(1);
+        (await _db.PersonHeadshots.CountAsync(h => h.PersonMediaItemId == person!.Id)).Should().Be(1);
     }
 
     [Fact]
@@ -352,7 +330,7 @@ public class PersonResolutionServiceTests : IDisposable
         await _db.SaveChangesAsync();
         _db.PersonHeadshots.Add(new PersonHeadshot
         {
-            PersonMediaItemId = person.Id, Url = "https://image.tmdb.org/t/p/original/evW0.jpg", Source = "tmdb", IsHidden = true,
+            PersonMediaItemId = person!.Id, Url = "https://image.tmdb.org/t/p/original/evW0.jpg", Source = "tmdb", IsHidden = true,
         });
         await _db.SaveChangesAsync();
 
@@ -362,7 +340,7 @@ public class PersonResolutionServiceTests : IDisposable
             "tmdb", default);
         await _db.SaveChangesAsync();
 
-        var rows = await _db.PersonHeadshots.Where(h => h.PersonMediaItemId == person.Id).ToListAsync();
+        var rows = await _db.PersonHeadshots.Where(h => h.PersonMediaItemId == person!.Id).ToListAsync();
         rows.Should().ContainSingle().Which.IsHidden.Should().BeTrue();
     }
 
@@ -376,7 +354,7 @@ public class PersonResolutionServiceTests : IDisposable
         await _svc.RecordOwnPortraitAsync(_db, person, [(null!, (string?)null), ("", null)], "tmdb", default);
         await _db.SaveChangesAsync();
 
-        (await _db.PersonHeadshots.CountAsync(h => h.PersonMediaItemId == person.Id)).Should().Be(0);
+        (await _db.PersonHeadshots.CountAsync(h => h.PersonMediaItemId == person!.Id)).Should().Be(0);
     }
 
     [Fact]
@@ -418,7 +396,7 @@ public class PersonResolutionServiceTests : IDisposable
 
         var person = await _svc.ResolvePersonOnlyAsync(_db, "Anson Mount", null, "wikipedia", default);
 
-        var rows = await _db.MediaEnrichments.Where(e => e.MediaItemId == person.Id).ToListAsync();
+        var rows = await _db.MediaEnrichments.Where(e => e.MediaItemId == person!.Id).ToListAsync();
         rows.Should().ContainSingle();
         rows[0].PluginId.Should().Be("chronicle.plugin.wikipedia");
     }

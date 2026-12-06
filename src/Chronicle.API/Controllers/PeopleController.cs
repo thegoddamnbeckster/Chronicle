@@ -322,127 +322,18 @@ namespace Chronicle.API.Controllers
             await _context.MediaTypes.Where(t => t.IsPersonType).Select(t => (int?)t.Id).FirstOrDefaultAsync(ct);
 
         /// <summary>
-        /// Re-resolves any credit whose person link was cleared (PersonMediaItemId == null) --
-        /// e.g. after deleting a Person record that had wrongly conflated multiple real people
-        /// under one shared name (see PersonResolutionService.ResolvePersonOnlyAsync's
-        /// same-source-conflict guard, added to stop this happening for NEW credits; this
-        /// endpoint is what re-derives the ones already sitting orphaned from before the guard
-        /// existed). Re-derives fresh from each affected item's already-cached per-plugin
-        /// metadata_json cast/crew array -- pure local reprocessing, no live provider re-fetch,
-        /// same technique PluginHostService.BackfillCreditsFromCachedMetadataAsync uses for its
-        /// own one-time historical backfill. Clears and re-inserts the FULL credit set for each
-        /// affected (item, source) pair (not just the orphaned rows) so a partially-resolved
-        /// pair can't end up with duplicate rows once re-derived. Admin only: maintenance
-        /// operation, not something a regular user triggers.
+        /// Tries every credit that has no person again, through the same rules a new credit follows (see
+        /// PersonResolutionService): a credit that still cannot be told apart from someone already here goes on waiting.
+        /// Nothing is deleted or re-derived. Admin only.
         /// </summary>
         [HttpPost("reprocess-orphaned-credits")]
         [Authorize(Roles = "Admin")]
         public async Task<IActionResult> ReprocessOrphanedCredits(CancellationToken ct)
         {
-            var affectedItemIds = await _context.MediaCredits
-                .Where(c => c.PersonMediaItemId == null)
-                .Select(c => c.MediaItemId)
-                .Distinct()
-                .ToListAsync(ct);
-
-            int itemsProcessed = 0, pairsReprocessed = 0, creditsResolved = 0;
-
-            foreach (var itemId in affectedItemIds)
-            {
-                ct.ThrowIfCancellationRequested();
-
-                var item = await _context.MediaItems
-                    .Where(m => m.Id == itemId)
-                    .Select(m => new { m.Id, m.MetadataJson, MediaTypeName = m.MediaType!.Name })
-                    .FirstOrDefaultAsync(ct);
-                if (item?.MetadataJson is null) continue;
-
-                // See CreditRoleHelper's own doc for the bug this guards against -- only a
-                // performance type's Cast entries are actors playing a character.
-                var castIsActing = MediaTypeRegistry.CastAreActors(item.MediaTypeName);
-
-                // Only (item, source) pairs that currently have an orphaned credit get cleared
-                // and re-derived -- a pair with no orphaned credit is left untouched.
-                var orphanedSources = await _context.MediaCredits
-                    .Where(c => c.MediaItemId == itemId && c.PersonMediaItemId == null)
-                    .Select(c => c.Source)
-                    .Distinct()
-                    .ToListAsync(ct);
-                if (orphanedSources.Count == 0) continue;
-
-                Dictionary<string, JsonElement>? blobs;
-                try { blobs = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(item.MetadataJson); }
-                catch (JsonException) { continue; }
-                if (blobs is null) continue;
-
-                itemsProcessed++;
-
-                foreach (var (pluginId, blob) in blobs)
-                {
-                    if (pluginId is "_resolved" or "_overrides") continue;
-                    if (blob.ValueKind != JsonValueKind.Object) continue;
-
-                    var source = PluginIdHelper.ToSource(pluginId);
-                    if (!orphanedSources.Contains(source)) continue;
-
-                    // Clear the FULL existing set for this pair first -- re-deriving from the
-                    // cached blob recreates it completely, so leaving old rows in place would
-                    // duplicate whichever credits were already correctly resolved.
-                    var existing = await _context.MediaCredits
-                        .Where(c => c.MediaItemId == itemId && c.Source == source)
-                        .ToListAsync(ct);
-                    _context.MediaCredits.RemoveRange(existing);
-                    pairsReprocessed++;
-
-                    var hasCast = blob.TryGetProperty("cast", out var castEl) && castEl.ValueKind == JsonValueKind.Array && castEl.GetArrayLength() > 0;
-                    var hasCrew = blob.TryGetProperty("crew", out var crewEl) && crewEl.ValueKind == JsonValueKind.Array && crewEl.GetArrayLength() > 0;
-
-                    if (hasCast)
-                    {
-                        List<CastMember>? cast = null;
-                        try { cast = JsonSerializer.Deserialize<List<CastMember>>(castEl.GetRawText()); }
-                        catch (JsonException) { }
-
-                        var billingOrder = 0;
-                        foreach (var c in cast ?? [])
-                        {
-                            if (string.IsNullOrWhiteSpace(c.Name)) continue;
-                            await _personResolutionService.ResolveAndRecordCreditAsync(
-                                _context, itemId, c.Name, c.ExternalPersonId, source, c.ProfileImageUrl,
-                                role: castIsActing ? "Actor" : (c.Role ?? "Cast"),
-                                characterName: castIsActing ? c.Role : null,
-                                billingOrder: billingOrder++, ct);
-                            creditsResolved++;
-                        }
-                    }
-
-                    if (hasCrew)
-                    {
-                        List<CrewMember>? crew = null;
-                        try { crew = JsonSerializer.Deserialize<List<CrewMember>>(crewEl.GetRawText()); }
-                        catch (JsonException) { }
-
-                        foreach (var c in crew ?? [])
-                        {
-                            if (string.IsNullOrWhiteSpace(c.Name)) continue;
-                            await _personResolutionService.ResolveAndRecordCreditAsync(
-                                _context, itemId, c.Name, c.ExternalPersonId, source, c.ProfileImageUrl,
-                                role: c.Job ?? "Crew", characterName: null, billingOrder: null, ct);
-                            creditsResolved++;
-                        }
-                    }
-                }
-
-                await _context.SaveChangesAsync(ct);
-                // Same reason PluginHostService.BackfillCreditsFromCachedMetadataAsync clears
-                // after every page: this request can touch thousands of items in one call, and
-                // an EF change tracker that never gets reset keeps accumulating every entity
-                // it's ever seen, making each subsequent SaveChangesAsync's diff progressively
-                // slower -- confirmed live, this endpoint dropped from ~220 credits/min to
-                // ~17/min over its first ~8 minutes before this fix.
-                _context.ChangeTracker.Clear();
-            }
-
+            var waiting = _context.MediaCredits.Where(c => c.PersonMediaItemId == null);
+            var itemsProcessed = await waiting.Select(c => c.MediaItemId).Distinct().CountAsync(ct);
+            var pairsReprocessed = await waiting.Select(c => new { c.MediaItemId, c.Source }).Distinct().CountAsync(ct);
+            var creditsResolved = await _personResolutionService.RetryWaitingCreditsAsync(_context, null, ct);
             return Ok(ApiResponse<object>.Ok(new { itemsProcessed, pairsReprocessed, creditsResolved }));
         }
 

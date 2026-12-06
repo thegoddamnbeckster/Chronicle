@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { PosterImage } from '@/components/PosterImage'
 import { thumbnailUrl } from '@/utils/thumbnailUrl'
 import { measureGround, type LogoGround } from '@/utils/logoGround'
-import type { PersonListItem } from '@/types'
+import type { TitlePerson } from '@/types'
 import styles from './PersonCard.module.css'
 
 function formatYear(iso: string | null): string | null {
@@ -36,7 +36,7 @@ function formatDateRange(birth: string | null, death: string | null): string | n
 export function PersonCard({
   person, navState, fullName = false,
 }: {
-  person: PersonListItem
+  person: TitlePerson
   navState?: { listIds: number[]; listLabel?: string }
   /** True on MediaDetailPage's own cast/crew section, which isn't virtualized and so has no
    * fixed row height to protect -- shows the full name unclamped (per-user request: names like
@@ -67,8 +67,8 @@ export function PersonCard({
     ? person.characterName
     : person.roles.join(', ')
 
-  return (
-    <Link to={`/people/${person.id}`} state={navState} className={styles.personCard}>
+  const tile = (
+    <>
       <div
         className={`${styles.poster} ${roomy ? styles.posterContain : ''} ${roomy && ground === 'dark' ? styles.posterContainDark : ''}`}
         onLoadCapture={e => {
@@ -88,6 +88,10 @@ export function PersonCard({
             catalog-wide People grid only. */}
         {!fullName && dates && <div className={styles.dates}>{dates}</div>}
       </div>
-    </Link>
+    </>
   )
+  // No person yet (the credit is waiting to be told apart from a namesake): the same tile, with nothing to open.
+  return person.id === null
+    ? <div className={styles.personCard}>{tile}</div>
+    : <Link to={`/people/${person.id}`} state={navState} className={styles.personCard}>{tile}</Link>
 }

@@ -17,6 +17,13 @@ function makePerson(overrides: Partial<PersonListItem> = {}): PersonListItem {
 }
 
 describe('PersonCard', () => {
+  it('shows a credit still waiting for its person as a name with nothing to open', () => {
+    renderWithProviders(<PersonCard person={{ ...makePerson(), id: null }} fullName />)
+
+    expect(screen.getByText('Ted Danson')).toBeInTheDocument()
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+  })
+
   it('on a title cast tile (fullName) shows only the position -- the character -- with no "Actor", "as" or years', () => {
     renderWithProviders(<PersonCard person={makePerson()} fullName />)
 

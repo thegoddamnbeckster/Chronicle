@@ -46,6 +46,32 @@ internal static class CrossRefHelper
     }
 
     /// <summary>
+    /// The cross-references on a <em>person's</em> record, filed the way person credit ids are ("source:value"). A provider's
+    /// cross-reference formats describe its titles ("tv:{id}") and do not apply to people.
+    /// </summary>
+    internal static List<(string Source, string Id)> ExtractPersonCrossRefIds(MediaMetadata meta, string fromSource)
+    {
+        var result = new List<(string, string)>();
+        if (meta.ExtendedData is not { ValueKind: JsonValueKind.Object } ext ||
+            !ext.TryGetProperty("ids", out var ids) || ids.ValueKind != JsonValueKind.Object) return result;
+
+        foreach (var prop in ids.EnumerateObject())
+        {
+            var key = prop.Name.ToLowerInvariant();
+            if (string.Equals(key, fromSource, StringComparison.OrdinalIgnoreCase)) continue;
+            var text = prop.Value.ValueKind switch
+            {
+                JsonValueKind.Number => prop.Value.GetRawText(),
+                JsonValueKind.String => prop.Value.GetString(),
+                _ => null,
+            };
+            if (string.IsNullOrWhiteSpace(text)) continue;
+            result.Add((key, text.StartsWith(key + ":", StringComparison.OrdinalIgnoreCase) ? text : $"{key}:{text}"));
+        }
+        return result;
+    }
+
+    /// <summary>
     /// Formats a raw ID value into the external-ID string expected by the target plugin, as that plugin's own
     /// <see cref="Chronicle.Core.Models.ExternalIdPolicy"/> says (plainly "source:value" when it declared none).
     /// Returns null when the value is not an id.

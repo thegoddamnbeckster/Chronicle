@@ -42,6 +42,7 @@ namespace Chronicle.Data
         public override int SaveChanges(bool acceptAllChangesOnSuccess)
         {
             SyncMediaItemBookkeeping();
+            SyncPersonNameKeys();
             return base.SaveChanges(acceptAllChangesOnSuccess);
         }
 
@@ -49,7 +50,63 @@ namespace Chronicle.Data
             bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
         {
             SyncMediaItemBookkeeping();
+            SyncPersonNameKeys();
             return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+
+        /// <summary>
+        /// Keeps <see cref="PersonNameKeys"/> current for every person named, renamed or given an alias, whichever code did it,
+        /// in the same save. A missing key would let a second record be created for someone already here.
+        /// </summary>
+        private void SyncPersonNameKeys()
+        {
+            var named = ChangeTracker.Entries<MediaItem>()
+                .Where(e => e.State == EntityState.Added ||
+                            (e.State == EntityState.Modified && e.Property(m => m.Name).IsModified))
+                .Select(e => e.Entity).ToList();
+            var aliases = ChangeTracker.Entries<MediaItemAlias>()
+                .Where(e => e.State is EntityState.Added or EntityState.Modified)
+                .Select(e => e.Entity).ToList();
+            if (named.Count == 0 && aliases.Count == 0) return;
+
+            var personTypes = MediaTypes.Where(t => t.IsPersonType).Select(t => t.Id).ToHashSet();
+            foreach (var t in ChangeTracker.Entries<MediaType>().Where(e => e.Entity.IsPersonType))
+                personTypes.Add(t.Entity.Id);
+            bool IsPerson(MediaItem m) => m.MediaType?.IsPersonType ?? personTypes.Contains(m.MediaTypeId);
+
+            var pending = ChangeTracker.Entries<PersonNameKey>().Select(e => e.Entity).ToList();
+
+            void Add(MediaItem? person, int personId, string name)
+            {
+                var wanted = Core.Helpers.PersonNameKeys.For(name);
+                if (wanted.Count == 0) return;
+                var have = pending.Where(k => person is not null ? ReferenceEquals(k.Person, person) || (personId > 0 && k.PersonItemId == personId)
+                                                                : k.PersonItemId == personId)
+                    .Select(k => k.Key).ToHashSet(StringComparer.Ordinal);
+                var stored = person is null || Entry(person).State != EntityState.Added;
+                if (stored && personId > 0)
+                    have.UnionWith(Set<PersonNameKey>().AsNoTracking().Where(k => k.PersonItemId == personId).Select(k => k.Key));
+                foreach (var key in wanted.Where(k => !have.Contains(k)))
+                {
+                    var row = person is null ? new PersonNameKey { PersonItemId = personId, Key = key } : new PersonNameKey { Person = person, Key = key };
+                    Set<PersonNameKey>().Add(row);
+                    pending.Add(row);
+                }
+            }
+
+            foreach (var item in named.Where(IsPerson))
+                Add(item, Entry(item).State == EntityState.Added ? 0 : item.Id, item.Name);
+
+            foreach (var alias in aliases)
+            {
+                var item = alias.MediaItem ?? MediaItems.Local.FirstOrDefault(m => m.Id == alias.MediaItemId);
+                if (item is not null)
+                {
+                    if (IsPerson(item)) Add(item, Entry(item).State == EntityState.Added ? 0 : item.Id, alias.Alias);
+                }
+                else if (MediaItems.Any(m => m.Id == alias.MediaItemId && personTypes.Contains(m.MediaTypeId)))
+                    Add(null, alias.MediaItemId, alias.Alias);
+            }
         }
 
         private void SyncMediaItemBookkeeping()
@@ -102,6 +159,8 @@ namespace Chronicle.Data
         public DbSet<MediaItemDuplicateCandidate> MediaItemDuplicateCandidates { get; set; } = null!;
         public DbSet<MediaItemDuplicateDismissal> MediaItemDuplicateDismissals { get; set; } = null!;
         public DbSet<PersonHeadshot> PersonHeadshots { get; set; } = null!;
+        public DbSet<PersonNameKey> PersonNameKeys { get; set; } = null!;
+        public DbSet<PersonEvidenceRecord> PersonEvidenceRecords { get; set; } = null!;
         public DbSet<PersonProviderCredit> PersonProviderCredits { get; set; } = null!;
         public DbSet<KodiDevice> KodiDevices { get; set; } = null!;
         public DbSet<KodiLibraryId> KodiLibraryIds { get; set; } = null!;
@@ -518,6 +577,7 @@ namespace Chronicle.Data
                 e.Property(c => c.BillingOrder).HasColumnName("billing_order");
                 e.Property(c => c.Source).HasColumnName("source");
                 e.Property(c => c.ExternalPersonId).HasColumnName("external_person_id");
+                e.Property(c => c.ProfileImageUrl).HasColumnName("profile_image_url");
                 e.Property(c => c.CreatedAt).HasColumnName("created_at");
 
                 e.Property(c => c.PersonMediaItemId).HasColumnName("person_media_item_id");
@@ -622,6 +682,29 @@ namespace Chronicle.Data
                 // credits being recorded at 2-5 a second.
                 e.HasIndex(x => new { x.NormalizedNameLoose, x.MediaTypeId })
                  .HasDatabaseName("idx_media_items_normalized_name_loose_mediatypeid");
+            });
+
+            modelBuilder.Entity<PersonNameKey>(e =>
+            {
+                e.ToTable("person_name_keys");
+                e.HasKey(x => new { x.PersonItemId, x.Key });
+                e.Property(x => x.PersonItemId).HasColumnName("person_item_id");
+                e.Property(x => x.Key).HasColumnName("key").IsRequired();
+                e.HasIndex(x => x.Key).HasDatabaseName("idx_person_name_keys_key");
+                e.HasOne(x => x.Person).WithMany().HasForeignKey(x => x.PersonItemId).OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<PersonEvidenceRecord>(e =>
+            {
+                e.ToTable("person_evidence_records");
+                e.HasKey(x => x.Id);
+                e.Property(x => x.Id).HasColumnName("id").ValueGeneratedOnAdd();
+                e.Property(x => x.Source).HasColumnName("source").IsRequired();
+                e.Property(x => x.ExternalId).HasColumnName("external_id").IsRequired();
+                e.Property(x => x.RecordJson).HasColumnName("record_json").IsRequired();
+                e.Property(x => x.CreditsJson).HasColumnName("credits_json").IsRequired();
+                e.Property(x => x.FetchedAt).HasColumnName("fetched_at");
+                e.HasIndex(x => new { x.Source, x.ExternalId }).IsUnique().HasDatabaseName("idx_person_evidence_unique");
             });
 
             modelBuilder.Entity<MediaItemAlias>(e =>

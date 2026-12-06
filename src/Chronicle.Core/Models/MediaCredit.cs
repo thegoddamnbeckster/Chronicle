@@ -10,6 +10,8 @@ public class MediaCredit
     public int?    BillingOrder     { get; set; }
     public string  Source           { get; set; } = string.Empty;  // "trakt" | "tmdb" | …
     public string? ExternalPersonId { get; set; }
+    /// <summary>The photo the source gave with this credit; kept so a credit still waiting for its person loses nothing.</summary>
+    public string? ProfileImageUrl  { get; set; }
     public DateTime CreatedAt       { get; set; } = DateTime.UtcNow;
 
     /// <summary>

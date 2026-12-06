@@ -195,6 +195,19 @@ public class MergeService(
             });
         }
 
+        // Every way the loser could be found stays a way to find the winner, or the next credit under it would make the loser anew.
+        var loserKeys = await dbContext.PersonNameKeys.AsNoTracking()
+            .Where(k => k.PersonItemId == loserId).Select(k => k.Key).ToListAsync(ct);
+        if (loserKeys.Count > 0)
+        {
+            var winnerKeys = (await dbContext.PersonNameKeys.AsNoTracking()
+                .Where(k => k.PersonItemId == winnerId).Select(k => k.Key).ToListAsync(ct)).ToHashSet(StringComparer.Ordinal);
+            winnerKeys.UnionWith(dbContext.ChangeTracker.Entries<PersonNameKey>()
+                .Where(e => e.Entity.PersonItemId == winnerId).Select(e => e.Entity.Key));
+            foreach (var key in loserKeys.Where(k => !winnerKeys.Contains(k)))
+                dbContext.PersonNameKeys.Add(new PersonNameKey { PersonItemId = winnerId, Key = key });
+        }
+
         // ── Consolidate external IDs onto winner ──────────────────────────────
         // A non-people item has exactly ONE identity per source (enrichment itself replaces, never
         // adds, a source's id). If the winner already carries a DIFFERENT id for a source, the

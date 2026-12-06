@@ -9,7 +9,7 @@ namespace Chronicle.API.DTOs
     /// catalog-wide grid has no single title to attribute a character to, so it's always null
     /// there.</summary>
     public record PersonListItemDto(
-        int Id,
+        int? Id,   // null: a credit still waiting for its person, shown as a name only
         string Name,
         string? PosterUrl,
         DateTime? BirthDate,

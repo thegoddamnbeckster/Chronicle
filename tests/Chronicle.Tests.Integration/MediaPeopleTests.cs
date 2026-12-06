@@ -36,7 +36,7 @@ namespace Chronicle.Tests.Integration
         }
 
         [Fact]
-        public async Task GetPeople_MergesRolesPerPerson_ExcludesUnresolved_OrdersByBilling()
+        public async Task GetPeople_MergesRolesPerPerson_ListsAWaitingCreditByNameOnly_OrdersByBilling()
         {
             using (var scope = _factory.Services.CreateScope())
             {
@@ -83,7 +83,7 @@ namespace Chronicle.Tests.Integration
                     new MediaCredit { MediaItemId = movie.Id, PersonMediaItemId = leadActor.Id, PersonName = "Lead Actor", Role = "Actor", BillingOrder = 0, Source = "test" },
                     new MediaCredit { MediaItemId = movie.Id, PersonMediaItemId = director.Id, PersonName = "Director Writer", Role = "Director", BillingOrder = 1, Source = "test" },
                     new MediaCredit { MediaItemId = movie.Id, PersonMediaItemId = director.Id, PersonName = "Director Writer", Role = "Writer", BillingOrder = 1, Source = "test" },
-                    // Unresolved credit -- no linked person page, must not appear in the response.
+                    // A credit still waiting for its person: listed by name, with no person page to open.
                     new MediaCredit { MediaItemId = movie.Id, PersonMediaItemId = null, PersonName = "Unresolved Person", Role = "Actor", Source = "test" }
                 );
                 await db.SaveChangesAsync();
@@ -95,8 +95,9 @@ namespace Chronicle.Tests.Integration
                 var body = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
                 var items = body.RootElement.GetProperty("data").EnumerateArray().ToList();
 
-                items.Should().HaveCount(2);
-                items.Select(i => i.GetProperty("name").GetString()).Should().Equal("Lead Actor", "Director Writer");
+                items.Should().HaveCount(3);
+                items.Select(i => i.GetProperty("name").GetString()).Should().Equal("Lead Actor", "Director Writer", "Unresolved Person");
+                items[2].GetProperty("id").ValueKind.Should().Be(JsonValueKind.Null);
 
                 var directorEntry = items.Single(i => i.GetProperty("name").GetString() == "Director Writer");
                 directorEntry.GetProperty("roles").EnumerateArray()

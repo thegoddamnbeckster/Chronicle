@@ -1,5 +1,5 @@
 import client, { ApiError } from './client'
-import type { ApiResponse, MediaItem, MediaOwnership, MediaTypeOption, PersonListItem } from '@/types'
+import type { ApiResponse, MediaItem, MediaOwnership, MediaTypeOption, TitlePerson } from '@/types'
 
 export async function getMediaTypes(): Promise<MediaTypeOption[]> {
   const { data } = await client.get<ApiResponse<MediaTypeOption[]>>('/media/types')
@@ -30,9 +30,9 @@ export async function getMediaChildren(id: number): Promise<MediaItem[]> {
 }
 
 /** People credited on this title (cast/crew) -- mirror of getPersonCredits, walking the other
- * direction (title -> people rather than person -> titles). Only resolved credits come back. */
-export async function getMediaPeople(id: number): Promise<PersonListItem[]> {
-  const { data } = await client.get<ApiResponse<PersonListItem[]>>(`/media/${id}/people`)
+ * direction (title -> people rather than person -> titles). A credit still waiting for its person comes back with no id. */
+export async function getMediaPeople(id: number): Promise<TitlePerson[]> {
+  const { data } = await client.get<ApiResponse<TitlePerson[]>>(`/media/${id}/people`)
   return data.data ?? []
 }
 
