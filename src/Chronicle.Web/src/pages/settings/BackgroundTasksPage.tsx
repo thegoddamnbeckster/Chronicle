@@ -15,6 +15,7 @@ import {
   type EnrichmentStats,
 } from '@/api/enrichment'
 import { getImportProgress, type ImportProgressState } from '@/api/scan'
+import { getRecordsSummary, retryFailedRecords, type RecordsSummary } from '@/api/records'
 import {
   cronToParams,
   paramsToCron,
@@ -350,6 +351,68 @@ return (
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+// ── Provider records ─────────────────────────────────────────────────────────
+
+const RECORD_STATES = ['Queued', 'Held', 'Failed', 'Gone', 'NotPermitted'] as const
+
+/** What each plugin's record job holds: every pressing, label and list a plugin keeps whole, by state, with a way to put the failed ones back. */
+function RecordsSection() {
+  const [summary, setSummary] = useState<RecordsSummary | null>(null)
+  const [busy, setBusy] = useState<string | null>(null)
+
+  const load = useCallback(async () => {
+    try { setSummary(await getRecordsSummary()) } catch { /* not an administrator, or nothing yet: the section stays out of the way */ }
+  }, [])
+  useEffect(() => {
+    load()
+    const id = setInterval(load, 15_000)
+    return () => clearInterval(id)
+  }, [load])
+
+  const plugins = Array.from(new Set((summary?.records ?? []).map(r => r.pluginId))).sort()
+  if (!summary || plugins.length === 0) return null
+  const count = (pluginId: string, state: string) => summary.records.find(r => r.pluginId === pluginId && r.state === state)?.count ?? 0
+
+  async function retry(pluginId: string) {
+    setBusy(pluginId)
+    try { await retryFailedRecords(pluginId); await load() } finally { setBusy(null) }
+  }
+
+  return (
+    <div className={styles.enrichmentSection} data-testid="records-section">
+      <div className={styles.sectionHeader}><h2 className={styles.sectionTitle}>Provider Records</h2></div>
+      <div className={styles.enrichTableWrap}>
+        <table className={styles.enrichTable}>
+          <thead>
+            <tr>
+              <th className={styles.enrichTh}>Plugin</th>
+              {RECORD_STATES.map(st => <th key={st} className={`${styles.enrichTh} ${styles.enrichThNum}`}>{st === 'NotPermitted' ? 'Not permitted' : st}</th>)}
+              <th className={styles.enrichTh}>Groups failed</th>
+              <th className={styles.enrichTh} />
+            </tr>
+          </thead>
+          <tbody>
+            {plugins.map(p => {
+              const failedGroups = summary.failedGroups.filter(g => g.pluginId === p)
+              return (
+                <tr key={p} className={styles.enrichRow}>
+                  <td className={styles.enrichTd}>{p.replace('chronicle.plugin.', '')}</td>
+                  {RECORD_STATES.map(st => <td key={st} className={`${styles.enrichTd} ${styles.enrichTdNum}`}>{count(p, st).toLocaleString()}</td>)}
+                  <td className={`${styles.enrichTd} ${styles.enrichTdNum}`} title={failedGroups.map(g => `${g.groupKey}: ${g.lastError ?? ''}`).join('\n')}>{failedGroups.length}</td>
+                  <td className={`${styles.enrichTd} ${styles.enrichActions}`}>
+                    <button className={styles.editBtn} onClick={() => retry(p)} disabled={busy === p || (count(p, 'Failed') === 0 && failedGroups.length === 0)}
+                      title="Put this plugin's failed records back in the queue">Retry failed</button>
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
     </div>
   )
 }
@@ -966,6 +1029,8 @@ export default function BackgroundTasksPage() {
         runningPluginIds={runningPluginIds}
         pluginFetchTasks={pluginFetchTasks}
       />
+
+      <RecordsSection />
 
       {/* ── Scan progress banner — shown while a scan is running ─────── */}
       <ScanProgressBanner progress={scanProgress} />
