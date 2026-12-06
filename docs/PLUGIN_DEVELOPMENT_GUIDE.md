@@ -517,3 +517,20 @@ refused with 409), and other administrators see the values masked (`********`; s
 declares none behaves as before. This keeps other users out of someone's account; it is not protection from an administrator, who controls
 the database and can replace the token.
 
+## Importing a library with a hierarchy (copies of an album)
+
+`ImportedLibraryEntry` has init members for a library whose items sit in a hierarchy: `OwnershipKey` (set means "this entry is one copy or wish
+of the item `ExternalId` names"; `release:R#instance`, `release:R#want`), `Level`, `Lineage` (ancestors, top first, by name and id), `UserRating`
+(1 to 10; give it on one copy of an album, the most recently added rated one, or two copies will fight over it), and `Details` (notes, condition,
+folder, fields, as JSON). `ImportCapabilities.LibraryIsComplete` says the library is returned whole every time.
+
+- Two copies of one album are one item and two ownership rows. What is particular to a copy lives only in its row: the shared item gets
+  title, year, ids and its place in the hierarchy, and its metadata comes from enrichment.
+- An id already on an item is never replaced (a Fix Match or merge survives the next import); an item that already holds the id is taken
+  wherever it sits; a name match is used only when exactly one candidate beneath the same parent holds no different id from the source.
+- A copy ends a wish for the same item; a rating is written only while the user's rating is still the one the importer wrote.
+- A complete library marks copies it no longer returns (`NotReportedSince`), never deletes; an empty or much shorter result marks nothing
+  until the same shortfall comes twice.
+- `ImportedAccountInfo.Sections` (name and JSON) is where a plugin with `account_settings` keeps its account: `plugin_account_records`, a new
+  row only when a section changes, readable only by the bound user (`GET /api/v1/plugins/{id}/account`), never in the shared settings table.
+

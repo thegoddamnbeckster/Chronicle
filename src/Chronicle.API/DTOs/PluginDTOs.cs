@@ -43,7 +43,9 @@ public record PluginDto(
     /// The plugin's id-pattern to source-page rules (manifest sourceUrls); lets the web UI link each result to the page it
     /// resolved to. Null when the plugin is not loaded or declares none.
     /// </summary>
-    IReadOnlyList<PluginSourceUrlDto>? SourceUrls = null
+    IReadOnlyList<PluginSourceUrlDto>? SourceUrls = null,
+    /// <summary>Setting keys the plugin ties to one person's account (manifest account_settings). Null or empty when it holds no personal account.</summary>
+    IReadOnlyList<string>? AccountSettings = null
 );
 
 public record PluginSourceUrlDto(string Match, string Url);

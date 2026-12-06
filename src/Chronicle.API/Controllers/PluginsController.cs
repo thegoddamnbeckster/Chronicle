@@ -519,6 +519,26 @@ public class PluginsController : ControllerBase
         return Ok(ApiResponse<object>.Ok(new { sections }));
     }
 
+    // ── GET /api/v1/plugins/{id}/account-owner ───────────────────────────────
+
+    /// <summary>Whose account a plugin is connected as: nobody, the caller, or another user (named, so an administrator knows whom to ask).</summary>
+    [HttpGet("{id:int}/account-owner")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> GetAccountOwner(int id, CancellationToken ct)
+    {
+        var plugin = await _pluginService.GetPluginAsync(id);
+        if (plugin is null) return NotFound(ApiResponse<object>.Fail("PLUGIN_NOT_FOUND", "Plugin not found."));
+        var ownerId = await _accounts.GetOwnerIdAsync(plugin.PluginId, ct);
+        string? name = null;
+        if (ownerId is { } oid)
+        {
+            await using var scope = _scopeFactory.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<ChronicleDbContext>();
+            name = await db.Users.AsNoTracking().Where(u => u.Id == oid).Select(u => u.Username).FirstOrDefaultAsync(ct);
+        }
+        return Ok(ApiResponse<object>.Ok(new { declared = _accounts.AccountSettingsOf(plugin.PluginId).Count > 0, ownerUserId = ownerId, ownerName = name, isMe = ownerId is not null && ownerId == CurrentUserId }));
+    }
+
     // ── POST /api/v1/plugins/{id}/account-owner ───────────────────────────────
 
     /// <summary>"This is my account": binds a plugin whose account setting is already saved to the caller (Admin only).</summary>
@@ -1124,7 +1144,8 @@ public class PluginsController : ControllerBase
             p.IsEnabled, p.InstalledAt, p.UpdatedAt, iconUrl, fixMatchHint, supportedMediaTypes,
             p.LatestVersionAvailable, p.UpdateCheckedAt,
             p.FilesSha256?[..12], p.PreviousFilesSha256?[..12], p.FilesChangedAt, p.IntegrityBlockedAt,
-            loaded?.Manifest.SourceUrls?.Select(r => new PluginSourceUrlDto(r.Match, r.Url)).ToList());
+            loaded?.Manifest.SourceUrls?.Select(r => new PluginSourceUrlDto(r.Match, r.Url)).ToList(),
+            loaded?.Manifest.AccountSettings);
     }
 
     /// <summary>

@@ -25,6 +25,9 @@ import {
   type CatalogSource,
   getPluginSettings,
   getPluginSettingsSchema,
+  getPluginAccountOwner,
+  claimPluginAccount,
+  type PluginAccountOwner,
   updatePluginSettings,
   SettingType,
   type PluginDto,
@@ -41,6 +44,43 @@ import styles from './PluginsPage.module.css'
 type HealthState = 'unknown' | 'checking' | PluginHealthResult
 
 // ── Inline import/auth section ────────────────────────────────────────────────
+
+/** Whose account a plugin with a personal token is connected as, and the way to take it over. Saving the token also takes it over. */
+function AccountOwnerNote({ pluginDbId }: { pluginDbId: number }) {
+  const [owner, setOwner] = useState<PluginAccountOwner | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => {
+    let live = true
+    getPluginAccountOwner(pluginDbId).then(o => { if (live) setOwner(o) }).catch(() => { if (live) setOwner(null) })
+    return () => { live = false }
+  }, [pluginDbId])
+
+  async function claim() {
+    setBusy(true); setError(null)
+    try { await claimPluginAccount(pluginDbId); setOwner(await getPluginAccountOwner(pluginDbId)) }
+    catch { setError('Could not connect. Save the token first, then try again.') }
+    finally { setBusy(false) }
+  }
+
+  return (
+    <div className={styles.settingsNotice} role="note" data-testid="account-owner">
+      <strong className={styles.settingsNoticeTitle}>This connection belongs to one person</strong>
+      <p className={styles.settingsNoticeText}>
+        {owner?.ownerUserId == null
+          ? 'Nobody has connected it yet. Enter the token and save, or press the button once it is saved.'
+          : owner.isMe
+            ? 'It is connected as you. Only you can import with it, and only your library is read or written.'
+            : `It is connected as ${owner.ownerName ?? 'another user'}. Only they can import with it; you see the token masked.`}
+        {' '}This keeps other users out; it is not protection from an administrator, who controls the database and can replace the token.
+      </p>
+      {!owner?.isMe && (
+        <button type="button" className={styles.actionBtn} onClick={() => void claim()} disabled={busy}>This is my account</button>
+      )}
+      {error && <p className={styles.errorMsg}>{error}</p>}
+    </div>
+  )
+}
 
 function InlineImportSection({ provider }: { provider: ImportProvider }) {
   const [authenticated, setAuthenticated] = useState<boolean | null>(null)
@@ -880,6 +920,10 @@ export default function PluginsPage() {
                         <p className={styles.settingsEmpty}>
                           This plugin has no configurable settings.
                         </p>
+                      )}
+
+                      {!schemaLoading && !schemaError && plugin.accountSettings && plugin.accountSettings.length > 0 && (
+                        <AccountOwnerNote pluginDbId={plugin.id} />
                       )}
 
                       {!schemaLoading && !schemaError && schema && schema.settings.length > 0 && (

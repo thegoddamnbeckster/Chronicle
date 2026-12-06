@@ -28,6 +28,8 @@ export interface PluginDto {
   filesChangedAt?: string | null
   /** Set when the plugin was NOT loaded because its files changed without Chronicle being told. */
   integrityBlockedAt?: string | null
+  /** Setting keys tied to one person's account (manifest account_settings); empty or absent when the plugin holds no personal account. */
+  accountSettings?: string[] | null
 }
 
 export async function listPlugins(): Promise<PluginDto[]> {
@@ -101,6 +103,19 @@ export interface SettingDefinition {
 
 export interface PluginSettingsSchema {
   settings: SettingDefinition[]
+}
+
+/** Whose account a plugin is connected as. */
+export interface PluginAccountOwner { declared: boolean; ownerUserId: number | null; ownerName: string | null; isMe: boolean }
+
+export async function getPluginAccountOwner(id: number): Promise<PluginAccountOwner> {
+  const res = await client.get<{ data: PluginAccountOwner }>(`/plugins/${id}/account-owner`)
+  return res.data.data
+}
+
+/** "This is my account": binds a plugin whose token is already saved to the signed-in administrator. */
+export async function claimPluginAccount(id: number): Promise<void> {
+  await client.post(`/plugins/${id}/account-owner`)
 }
 
 export async function getPluginSettings(id: number): Promise<Record<string, string>> {
