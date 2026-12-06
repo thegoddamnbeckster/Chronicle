@@ -430,7 +430,7 @@ export default function LibrarySettingsPage() {
       </section>
 
       {/* ── Kodi Movie Collections ───────────────────────────────────────── */}
-      <section className={styles.section}>
+      {isAdmin && <section className={styles.section}>
         <div className={styles.sectionHeader}>
           <h3 className={styles.sectionTitle}>Kodi Movie Collections</h3>
           <p className={styles.sectionDesc}>
@@ -475,7 +475,7 @@ export default function LibrarySettingsPage() {
             </div>
           </div>
         </div>
-      </section>
+      </section>}
 
       {/* ── Import settings ──────────────────────────────────────────────── */}
       <section className={styles.section}>

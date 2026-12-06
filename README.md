@@ -209,7 +209,7 @@ GET  /api/v1/media/search             # Search all media
 GET  /api/v1/media/{id}               # Media detail + enrichment metadata
 POST /api/v1/media/{id}/refresh/{pluginId}   # Trigger per-plugin enrichment
 POST /api/v1/scrobble                 # Record a watch/listen event
-POST /api/v1/sync/{pluginId}          # Trigger inbound sync
+POST /api/v1/sync/{pluginId}          # Trigger inbound sync (admin only)
 GET  /api/v1/scan/preview-grouped     # Hierarchical scan preview
 POST /api/v1/scan/import-groups       # Import (202 + background)
 GET  /api/v1/settings/metadata-assignment   # Metadata field assignments

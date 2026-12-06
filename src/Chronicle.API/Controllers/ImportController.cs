@@ -21,6 +21,9 @@ namespace Chronicle.API.Controllers;
 ///   POST ./{pluginId}/history    → import watch history
 ///   POST ./{pluginId}/ratings    → import ratings
 ///   POST ./{pluginId}/watchlist  → import watchlist
+///
+/// Connecting and importing are admin only: an import plugin holds one account for the whole server, and what it holds is
+/// filed under the caller.
 /// </summary>
 [ApiController]
 [Route("api/v1/import")]
@@ -71,6 +74,7 @@ public class ImportController : ControllerBase
     /// poll code to use with the poll endpoint.
     /// </summary>
     [HttpPost("{pluginId}/auth/start")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> StartAuth(string pluginId, CancellationToken ct)
     {
         try
@@ -109,6 +113,7 @@ public class ImportController : ControllerBase
     /// the plugin's settings so subsequent imports work immediately.
     /// </summary>
     [HttpGet("{pluginId}/auth/poll/{pollCode}")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> PollAuth(
         string pluginId, string pollCode, CancellationToken ct)
     {
@@ -166,6 +171,7 @@ public class ImportController : ControllerBase
     /// Pass ?since=2024-01-01T00:00:00Z to fetch only events after that timestamp.
     /// </summary>
     [HttpPost("{pluginId}/history")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> ImportHistory(
         string pluginId,
         [FromQuery] DateTimeOffset? since,
@@ -186,6 +192,7 @@ public class ImportController : ControllerBase
 
     /// <summary>Imports the authenticated user's ratings from the given service.</summary>
     [HttpPost("{pluginId}/ratings")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> ImportRatings(string pluginId, CancellationToken ct)
     {
         var userId = GetUserId();
@@ -203,6 +210,7 @@ public class ImportController : ControllerBase
 
     /// <summary>Imports the authenticated user's watchlist from the given service.</summary>
     [HttpPost("{pluginId}/watchlist")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> ImportWatchlist(string pluginId, CancellationToken ct)
     {
         var userId = GetUserId();

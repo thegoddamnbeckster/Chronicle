@@ -10,6 +10,7 @@ import {
   importWatchlist,
 } from '@/api/import'
 import { useBackgroundActivity } from '@/contexts/BackgroundActivityContext'
+import { useAuth } from '@/hooks/useAuth'
 import type { ImportProvider, ImportAuthStart, ImportResult } from '@/types'
 import styles from './ImportPage.module.css'
 
@@ -240,9 +241,11 @@ function ProviderCard({ provider }: { provider: ImportProvider }) {
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export default function ImportPage() {
+  const isAdmin = useAuth().user?.isAdmin ?? false
   const { data: providers = [], isLoading } = useQuery({
     queryKey: ['import-providers'],
     queryFn: getImportProviders,
+    enabled: isAdmin,
   })
 
   return (
@@ -253,9 +256,13 @@ export default function ImportPage() {
         Each import is incremental — duplicate events are skipped automatically.
       </p>
 
+      {!isAdmin && (
+        <p className={styles.empty}>Only an administrator can connect an import account and import from it.</p>
+      )}
+
       {isLoading && <p className={styles.empty}>Loading providers…</p>}
 
-      {!isLoading && providers.length === 0 && (
+      {isAdmin && !isLoading && providers.length === 0 && (
         <div className={styles.empty}>
           <p>No import plugins loaded.</p>
           <p>

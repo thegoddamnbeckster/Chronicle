@@ -44,12 +44,22 @@ public class SettingsController : ControllerBase
 
     // ── App settings (key/value store) ───────────────────────────────────────
 
-    /// <summary>Returns all app settings as a key/value dictionary.</summary>
+    /// <summary>
+    /// The only keys a signed-in user who is not an administrator is given. The store also holds platform account details
+    /// (account_info.*), server paths and internal state, so a key is withheld unless a page for ordinary users needs it:
+    /// add one here only if its value is safe for every user to read.
+    /// </summary>
+    private static readonly string[] SettingsEveryUserMayRead = ["import_batch_size", "reset_watch_progress_all_users"];
+
+    /// <summary>Returns app settings as a key/value dictionary: all of them to an administrator, the harmless ones to anyone else.</summary>
     [HttpGet("app")]
     public async Task<IActionResult> GetAppSettings()
     {
         // email.* (mail server details, including the password) is managed only through /settings/email by administrators.
-        var settings = await _db.AppSettings.Where(s => !s.Key.StartsWith("email.")).ToListAsync();
+        var query = _db.AppSettings.Where(s => !s.Key.StartsWith("email."));
+        if (!User.IsInRole("Admin"))
+            query = query.Where(s => SettingsEveryUserMayRead.Contains(s.Key));
+        var settings = await query.ToListAsync();
         var dict = settings.ToDictionary(s => s.Key, s => s.Value);
         return Ok(dict);
     }

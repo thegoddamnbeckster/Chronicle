@@ -300,4 +300,66 @@ public class SettingsTests : IClassFixture<ChronicleApiFactory>
             stored.Value.Should().NotContain("directors");
         }
     }
+
+    // ── app settings: the whole store is for administrators; anyone else gets only the keys known to be harmless ────
+
+    private async Task SeedSettingsAsync(params (string Key, string Value)[] rows)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ChronicleDbContext>();
+        foreach (var (key, value) in rows)
+        {
+            var row = await db.AppSettings.FindAsync(key);
+            if (row is null) db.AppSettings.Add(new AppSetting { Key = key, Value = value });
+            else row.Value = value;
+        }
+        await db.SaveChangesAsync();
+    }
+
+    private async Task<Dictionary<string, string>> ReadAppSettingsAsync(bool admin)
+    {
+        var username = $"appset_{Guid.NewGuid():N}";
+        var reg = await _factory.CreateClient().PostAsJsonAsync("/api/v1/auth/register", new { username, password = AdminPass });
+        var token = (await reg.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data").GetProperty("token").GetString()!;
+        await _factory.SetAdminAsync(username, admin);
+        // Sign in again: the role is read when the session starts.
+        var login = await _factory.CreateClient().PostAsJsonAsync("/api/v1/auth/login", new { username, password = AdminPass });
+        token = (await login.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data").GetProperty("token").GetString()!;
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return (await client.GetFromJsonAsync<Dictionary<string, string>>("/api/v1/settings/app"))!;
+    }
+
+    private static readonly (string Key, string Value)[] SeededSettings =
+    [
+        ("account_info.chronicle.plugin.steam", "{\"displayName\":\"private-account\"}"),
+        ("sync_state.chronicle.plugin.steam.last_synced_at", "2026-01-01T00:00:00Z"),
+        ("kodi_movie_collection_folder", @"\\server\share"),
+        ("some_future.setting", "anything"),
+        ("email.password", "hunter2"),
+        ("import_batch_size", "75"),
+        ("reset_watch_progress_all_users", "true"),
+    ];
+
+    [Fact]
+    public async Task AppSettings_ForAnOrdinaryUser_HoldOnlyTheHarmlessKeys()
+    {
+        await SeedSettingsAsync(SeededSettings);
+
+        var settings = await ReadAppSettingsAsync(admin: false);
+
+        settings.Keys.Should().BeEquivalentTo("import_batch_size", "reset_watch_progress_all_users");
+        settings["import_batch_size"].Should().Be("75");
+    }
+
+    [Fact]
+    public async Task AppSettings_ForAnAdministrator_HoldEverythingButTheMailSettings()
+    {
+        await SeedSettingsAsync(SeededSettings);
+
+        var settings = await ReadAppSettingsAsync(admin: true);
+
+        settings.Keys.Should().Contain(SeededSettings.Select(s => s.Key).Where(k => !k.StartsWith("email.")));
+        settings.Keys.Should().NotContain(k => k.StartsWith("email."));
+    }
 }

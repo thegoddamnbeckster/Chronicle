@@ -24,8 +24,10 @@ public class SyncController : ControllerBase
     /// Starts an import-all or delta-sync for a plugin in the background.
     /// Returns 202 Accepted immediately with a jobId.
     /// Poll GET ./{pluginId}/job/{jobId} until status is "complete" or "failed".
+    /// Admin only: an import plugin holds one account for the whole server, and what it holds is filed under the caller.
     /// </summary>
     [HttpPost("{pluginId}")]
+    [Authorize(Roles = "Admin")]
     public IActionResult TriggerSync(
         string pluginId,
         [FromQuery] bool fullSync = false)
