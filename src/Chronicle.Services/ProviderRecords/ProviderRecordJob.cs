@@ -283,7 +283,7 @@ public sealed class ProviderRecordJob(
         try
         {
             composition = await ProviderCallGuard.CallAsync<RecordComposition?>(
-                t => source.ComposeAsync(group.GroupKey, held, t), pluginId, "ComposeAsync", null,
+                async t => await source.ComposeAsync(group.GroupKey, held, t), pluginId, "ComposeAsync", null,
                 m => log.LogWarning("{Message}", m), m => log.LogError("{Message}", m), ct);
         }
         catch (OperationCanceledException) { throw; }
