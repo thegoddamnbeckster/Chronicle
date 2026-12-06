@@ -60,6 +60,10 @@ public record ImportCapabilities(
     /// must not be mistaken for "the service has nothing on this show". An init property for the same reason as
     /// <see cref="SupportsLibrary"/>.</summary>
     public bool SupportsShowHistory { get; init; }
+
+    /// <summary>True when <see cref="IImportProvider.GetLibraryAsync"/> returns the whole library every time, so an entry it no longer
+    /// returns can be noticed (marked, never deleted). Off for a provider that may return part of it.</summary>
+    public bool LibraryIsComplete { get; init; }
 }
 
 /// <summary>A single watch event imported from the tracking service.</summary>

@@ -1460,6 +1460,51 @@ namespace Chronicle.Data.Migrations
                     b.ToTable("plugin_account_owners", (string)null);
                 });
 
+            modelBuilder.Entity("Chronicle.Core.Models.PluginAccountRecord", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("id");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("BLOB")
+                        .HasColumnName("content");
+
+                    b.Property<string>("ContentHash")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("content_hash");
+
+                    b.Property<DateTime>("FetchedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("fetched_at");
+
+                    b.Property<string>("PluginId")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("plugin_id");
+
+                    b.Property<string>("Section")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("section");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("PluginId", "UserId", "Section", "FetchedAt")
+                        .HasDatabaseName("idx_plugin_account_records_section");
+
+                    b.ToTable("plugin_account_records", (string)null);
+                });
+
             modelBuilder.Entity("Chronicle.Core.Models.ProviderRecord", b =>
                 {
                     b.Property<int>("Id")
@@ -1841,6 +1886,9 @@ namespace Chronicle.Data.Migrations
                     b.Property<DateTime?>("AcquiredAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("DetailsJson")
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTime>("FirstSeenAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT")
@@ -1849,14 +1897,23 @@ namespace Chronicle.Data.Migrations
                     b.Property<string>("ImportStatusApplied")
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("ImportedRating")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("IsWishlist")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("ItemExternalId")
+                        .HasColumnType("TEXT");
 
                     b.Property<DateTime?>("LastPlayedAt")
                         .HasColumnType("TEXT");
 
                     b.Property<int?>("MediaItemId")
                         .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("NotReportedSince")
+                        .HasColumnType("TEXT");
 
                     b.Property<bool>("OwnedViaSubscription")
                         .HasColumnType("INTEGER");
@@ -1892,6 +1949,9 @@ namespace Chronicle.Data.Migrations
 
                     b.Property<int>("UserId")
                         .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("WishEndedAt")
+                        .HasColumnType("TEXT");
 
                     b.HasKey("Id");
 
@@ -2290,6 +2350,17 @@ namespace Chronicle.Data.Migrations
                 });
 
             modelBuilder.Entity("Chronicle.Core.Models.PluginAccountOwner", b =>
+                {
+                    b.HasOne("Chronicle.Core.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Chronicle.Core.Models.PluginAccountRecord", b =>
                 {
                     b.HasOne("Chronicle.Core.Models.User", "User")
                         .WithMany()

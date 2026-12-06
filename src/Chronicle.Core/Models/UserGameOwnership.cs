@@ -38,6 +38,17 @@ namespace Chronicle.Core.Models
         /// the importer may advance it (Unwatched to Watching); once the user changed it, the importer never touches it.</summary>
         public LibraryStatus? ImportStatusApplied { get; set; }
 
+        /// <summary>The id of the ITEM (an album's) when the row is one copy or wish of it and <see cref="SourceId"/> names the copy. Lets a deleted item's rows be found again.</summary>
+        public string? ItemExternalId { get; set; }
+        /// <summary>What is particular to this copy (notes, condition, folder, fields), JSON; never on the shared item.</summary>
+        public string? DetailsJson { get; set; }
+        /// <summary>The rating (1 to 10) this importer last wrote for the user; a rating the user changed is told apart from it.</summary>
+        public int? ImportedRating { get; set; }
+        /// <summary>Since when a complete library no longer returned this row. Cleared when it returns. Nothing is deleted.</summary>
+        public DateTime? NotReportedSince { get; set; }
+        /// <summary>When a wish was met by a copy of the same item.</summary>
+        public DateTime? WishEndedAt { get; set; }
+
         public DateTime FirstSeenAt { get; set; }
         public DateTime UpdatedAt { get; set; }
 

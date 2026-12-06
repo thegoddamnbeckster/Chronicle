@@ -45,7 +45,34 @@ public record ImportedLibraryEntry(
         bool IsWishlist, string RawJson, IReadOnlyList<string>? Tags, string? PosterUrl, string? BackdropUrl, string? Overview)
         : this(ExternalId, AdditionalIds, MediaType, Title, Year, Platform, StoreSource, PlaytimeMinutes, LastPlayedAt, AcquiredAt,
                OwnedViaSubscription, IsWishlist, RawJson, Tags, PosterUrl, BackdropUrl, Overview, null) { }
+
+    // ── A library with a hierarchy (an album one person holds several copies of). init members, so a plugin built before them is unchanged. ──
+
+    /// <summary>When set, the entry is one COPY (or one wish) of the item named by <see cref="ExternalId"/>, not the item itself, and the
+    /// ownership row is keyed on this ("release:R#instance", "release:R#want"): two copies of one album are two rows on one item.
+    /// Null keeps the original meaning (one row per ExternalId).</summary>
+    public string? OwnershipKey { get; init; }
+    /// <summary>The item's level in its type's hierarchy (an album is 1 under its artist at 0). Used with <see cref="OwnershipKey"/>.</summary>
+    public int Level { get; init; }
+    /// <summary>Who the item sits beneath, top first (the artist, then a series if any), by name and id.</summary>
+    public IReadOnlyList<ImportedLineage>? Lineage { get; init; }
+    /// <summary>The user's own rating on a 1 to 10 scale, from the platform.</summary>
+    public int? UserRating { get; init; }
+    /// <summary>What is particular to this copy (notes, condition, folder, custom fields), as JSON. Kept in the ownership row only,
+    /// never on the shared item.</summary>
+    public string? Details { get; init; }
 }
 
+/// <summary>One ancestor of an imported item: its name and, when the platform has one, its id.</summary>
+public record ImportedLineage(string Name, string? ExternalId = null);
+
+/// <summary>One named part of the account (profile, folders, field definitions, collection value, lists, inventory...), kept whole.</summary>
+public record ImportedAccountSection(string Name, string RawJson);
+
 /// <summary>Account-level facts a platform reports about the user (level, badges, display name). Kept whole.</summary>
-public record ImportedAccountInfo(string DisplayName, string RawJson);
+public record ImportedAccountInfo(string DisplayName, string RawJson)
+{
+    /// <summary>The account's parts, each kept whole and versioned when it changes. For a plugin with account settings these (never the
+    /// shared settings table) are where the account is stored, for the bound user only.</summary>
+    public IReadOnlyList<ImportedAccountSection>? Sections { get; init; }
+}

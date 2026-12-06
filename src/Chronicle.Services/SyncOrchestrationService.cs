@@ -196,11 +196,19 @@ public class SyncOrchestrationService : ISyncOrchestrationService
             {
                 var entries = await provider.GetLibraryAsync(ct);
                 var lib = await new GameLibraryImporter(_registry, _resolution, _log)
-                    .ImportAsync(db, pluginId, provider.Name, resolvedUserId.Value, entries, ct);
+                    .ImportAsync(db, pluginId, provider.Name, resolvedUserId.Value, entries, ct, provider.GetCapabilities().LibraryIsComplete);
+                foreach (var note in lib.Notes) _log.LogWarning("Library import for {PluginId}: {Note}", pluginId, note);
                 itemsMatched += lib.Matched; stubsCreated += lib.Created; watchEventsAdded += lib.Events;
                 errors.AddRange(lib.Errors);
                 var acct = await provider.GetAccountInfoAsync(ct);
-                if (acct is not null) await GameLibraryImporter.StoreAccountInfoAsync(db, pluginId, acct, ct);
+                if (acct is not null)
+                {
+                    // A personal account belongs to its owner: kept for them alone, never in the shared settings table.
+                    if (scope.ServiceProvider.GetRequiredService<IPluginAccountService>().AccountSettingsOf(pluginId).Count > 0)
+                        await GameLibraryImporter.StoreAccountSectionsAsync(db, pluginId, resolvedUserId.Value, acct, ct);
+                    else
+                        await GameLibraryImporter.StoreAccountInfoAsync(db, pluginId, acct, ct);
+                }
                 _log.LogInformation("Library import for {PluginId}: {Entries} entries, {Created} new, {Matched} matched, {Skipped} skipped (removed by the user), {Errors} errors",
                     pluginId, entries.Count, lib.Created, lib.Matched, lib.Skipped, lib.Errors.Count);
             }

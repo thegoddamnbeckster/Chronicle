@@ -1515,6 +1515,53 @@ namespace Chronicle.Data.Postgres.Migrations
                     b.ToTable("plugin_account_owners", (string)null);
                 });
 
+            modelBuilder.Entity("Chronicle.Core.Models.PluginAccountRecord", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("content");
+
+                    b.Property<string>("ContentHash")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("content_hash");
+
+                    b.Property<DateTime>("FetchedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fetched_at");
+
+                    b.Property<string>("PluginId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("plugin_id");
+
+                    b.Property<string>("Section")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("section");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("PluginId", "UserId", "Section", "FetchedAt")
+                        .HasDatabaseName("idx_plugin_account_records_section");
+
+                    b.ToTable("plugin_account_records", (string)null);
+                });
+
             modelBuilder.Entity("Chronicle.Core.Models.ProviderRecord", b =>
                 {
                     b.Property<int>("Id")
@@ -1910,6 +1957,9 @@ namespace Chronicle.Data.Postgres.Migrations
                     b.Property<DateTime?>("AcquiredAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("DetailsJson")
+                        .HasColumnType("text");
+
                     b.Property<DateTime>("FirstSeenAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -1918,14 +1968,23 @@ namespace Chronicle.Data.Postgres.Migrations
                     b.Property<string>("ImportStatusApplied")
                         .HasColumnType("text");
 
+                    b.Property<int?>("ImportedRating")
+                        .HasColumnType("integer");
+
                     b.Property<bool>("IsWishlist")
                         .HasColumnType("boolean");
+
+                    b.Property<string>("ItemExternalId")
+                        .HasColumnType("text");
 
                     b.Property<DateTime?>("LastPlayedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<int?>("MediaItemId")
                         .HasColumnType("integer");
+
+                    b.Property<DateTime?>("NotReportedSince")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<bool>("OwnedViaSubscription")
                         .HasColumnType("boolean");
@@ -1961,6 +2020,9 @@ namespace Chronicle.Data.Postgres.Migrations
 
                     b.Property<int>("UserId")
                         .HasColumnType("integer");
+
+                    b.Property<DateTime?>("WishEndedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
 
@@ -2361,6 +2423,17 @@ namespace Chronicle.Data.Postgres.Migrations
                 });
 
             modelBuilder.Entity("Chronicle.Core.Models.PluginAccountOwner", b =>
+                {
+                    b.HasOne("Chronicle.Core.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Chronicle.Core.Models.PluginAccountRecord", b =>
                 {
                     b.HasOne("Chronicle.Core.Models.User", "User")
                         .WithMany()

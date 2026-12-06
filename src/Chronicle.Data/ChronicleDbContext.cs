@@ -166,6 +166,7 @@ namespace Chronicle.Data
         public DbSet<ProviderRecordGroup> ProviderRecordGroups { get; set; } = null!;
         public DbSet<ProviderRecordGroupMember> ProviderRecordGroupMembers { get; set; } = null!;
         public DbSet<PluginAccountOwner> PluginAccountOwners { get; set; } = null!;
+        public DbSet<PluginAccountRecord> PluginAccountRecords { get; set; } = null!;
         public DbSet<PersonProviderCredit> PersonProviderCredits { get; set; } = null!;
         public DbSet<KodiDevice> KodiDevices { get; set; } = null!;
         public DbSet<KodiLibraryId> KodiLibraryIds { get; set; } = null!;
@@ -794,6 +795,21 @@ namespace Chronicle.Data
                 e.Property(x => x.UserId).HasColumnName("user_id");
                 e.Property(x => x.BoundAt).HasColumnName("bound_at");
                 e.HasIndex(x => x.PluginId).IsUnique().HasDatabaseName("idx_plugin_account_owners_plugin");
+                e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<PluginAccountRecord>(e =>
+            {
+                e.ToTable("plugin_account_records");
+                e.HasKey(x => x.Id);
+                e.Property(x => x.Id).HasColumnName("id").ValueGeneratedOnAdd();
+                e.Property(x => x.PluginId).HasColumnName("plugin_id").IsRequired();
+                e.Property(x => x.UserId).HasColumnName("user_id");
+                e.Property(x => x.Section).HasColumnName("section").IsRequired();
+                e.Property(x => x.Content).HasColumnName("content").IsRequired();
+                e.Property(x => x.ContentHash).HasColumnName("content_hash").IsRequired();
+                e.Property(x => x.FetchedAt).HasColumnName("fetched_at");
+                e.HasIndex(x => new { x.PluginId, x.UserId, x.Section, x.FetchedAt }).HasDatabaseName("idx_plugin_account_records_section");
                 e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
             });
 

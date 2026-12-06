@@ -12,7 +12,11 @@ namespace Chronicle.Services;
 
 /// <summary>What one library import did.</summary>
 public sealed record GameLibraryResult(
-    int Matched, int Created, int Events, int StatusesSet, int Skipped, IReadOnlyList<string> Errors);
+    int Matched, int Created, int Events, int StatusesSet, int Skipped, IReadOnlyList<string> Errors)
+{
+    /// <summary>Things worth reporting that are not errors (a library that came back suspiciously short, so nothing was marked).</summary>
+    public IReadOnlyList<string> Notes { get; init; } = [];
+}
 
 /// <summary>
 /// Files a platform library (<see cref="ImportedLibraryEntry"/>) into Chronicle: one item per game, one
@@ -29,7 +33,7 @@ public sealed record GameLibraryResult(
 ///   <item>Titles match by id first; a year-less title matches by name only when exactly one candidate exists and it holds no different id from the same platform. Ambiguity makes two items, not a merge.</item>
 /// </list>
 /// </summary>
-public sealed class GameLibraryImporter
+public sealed partial class GameLibraryImporter
 {
     private readonly IPluginRegistry _registry;
     private readonly IMetadataResolutionService _resolution;
@@ -44,7 +48,7 @@ public sealed class GameLibraryImporter
 
     public async Task<GameLibraryResult> ImportAsync(
         ChronicleDbContext db, string pluginId, string providerName, int userId,
-        IReadOnlyList<ImportedLibraryEntry> entries, CancellationToken ct)
+        IReadOnlyList<ImportedLibraryEntry> entries, CancellationToken ct, bool libraryIsComplete = false)
     {
         int matched = 0, created = 0, events = 0, statuses = 0, skipped = 0;
         var errors = new List<string>();
@@ -79,7 +83,10 @@ public sealed class GameLibraryImporter
             }
         }
 
-        return new GameLibraryResult(matched, created, events, statuses, skipped, errors);
+        var notes = libraryIsComplete && errors.Count == 0
+            ? await MarkNotReportedAsync(db, pluginId, userId, entries, ct)
+            : [];
+        return new GameLibraryResult(matched, created, events, statuses, skipped, errors) { Notes = notes };
     }
 
     private readonly record struct One(bool Skipped, bool Created, int Events, bool StatusSet);
@@ -87,6 +94,9 @@ public sealed class GameLibraryImporter
     private async Task<One> ImportOneAsync(
         ChronicleDbContext db, string pluginId, string providerName, int userId, ImportedLibraryEntry entry, CancellationToken ct)
     {
+        if (entry.OwnershipKey is not null)
+            return await ImportCopyAsync(db, pluginId, providerName, userId, entry, ct);
+
         var source   = entry.StoreSource;
         var sourceId = StripSource(entry.ExternalId);
         var now      = DateTime.UtcNow;
