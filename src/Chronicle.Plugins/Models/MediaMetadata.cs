@@ -92,6 +92,17 @@ public class MediaMetadata
     /// </summary>
     public List<ProviderAncestor> Lineage { get; set; } = [];
 
+    // ── Records (only for a provider that implements IProviderRecordSource) ────
+
+    /// <summary>Records this call fetched that belong in Chronicle's record store, not in item metadata. Chronicle saves them and
+    /// removes them before the result is stored; they are never part of an item's metadata.</summary>
+    [JsonIgnore]
+    public List<ProviderRecord>? Records { get; set; }
+
+    /// <summary>Further records this call only learned the keys of; Chronicle queues them for the background fetch.</summary>
+    [JsonIgnore]
+    public List<RecordRef>? RecordRefs { get; set; }
+
     // ── Search-mode fields (populated when returning a list of results) ────────
 
     /// <summary>Multiple results returned from a search query. Null when serializing a single item to avoid circular references.</summary>

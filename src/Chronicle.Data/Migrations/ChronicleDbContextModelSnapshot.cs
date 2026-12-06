@@ -1429,6 +1429,225 @@ namespace Chronicle.Data.Migrations
                     b.ToTable("plugins", (string)null);
                 });
 
+            modelBuilder.Entity("Chronicle.Core.Models.ProviderRecord", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("attempts");
+
+                    b.Property<DateTime?>("ConfirmedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("confirmed_at");
+
+                    b.Property<DateTime?>("DelistedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("delisted_at");
+
+                    b.Property<DateTime>("DueAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("due_at");
+
+                    b.Property<DateTime?>("FetchedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("fetched_at");
+
+                    b.Property<DateTime?>("GoneAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("gone_at");
+
+                    b.Property<string>("GroupKey")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("group_key");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("key");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("LastError")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("last_error");
+
+                    b.Property<int?>("OwnerUserId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("owner_user_id");
+
+                    b.Property<string>("PluginId")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("plugin_id");
+
+                    b.Property<int>("Priority")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("priority");
+
+                    b.Property<string>("ReferencesJson")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("references_json");
+
+                    b.Property<int?>("RefreshAfterSeconds")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("refresh_after_seconds");
+
+                    b.Property<DateTime>("RequestedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("requested_at");
+
+                    b.Property<string>("SearchText")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("search_text");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("state");
+
+                    b.Property<string>("SubjectKey")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("subject_key");
+
+                    b.Property<string>("SummaryJson")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("summary_json");
+
+                    b.Property<string>("Title")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("title");
+
+                    b.Property<string>("Url")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("url");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PluginId", "Key")
+                        .IsUnique()
+                        .HasDatabaseName("idx_provider_records_key");
+
+                    b.HasIndex("PluginId", "SubjectKey", "Kind")
+                        .HasDatabaseName("idx_provider_records_subject");
+
+                    b.HasIndex("PluginId", "State", "Priority", "DueAt")
+                        .HasDatabaseName("idx_provider_records_queue");
+
+                    b.ToTable("provider_records", (string)null);
+                });
+
+            modelBuilder.Entity("Chronicle.Core.Models.ProviderRecordGroup", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("attempts");
+
+                    b.Property<DateTime?>("ComposedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("composed_at");
+
+                    b.Property<string>("GroupKey")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("group_key");
+
+                    b.Property<string>("LastError")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("last_error");
+
+                    b.Property<string>("PluginId")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("plugin_id");
+
+                    b.Property<string>("SharedKeysJson")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("shared_keys_json");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("state");
+
+                    b.Property<string>("SubjectKey")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("subject_key");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PluginId", "GroupKey")
+                        .IsUnique()
+                        .HasDatabaseName("idx_provider_record_groups_key");
+
+                    b.HasIndex("PluginId", "State")
+                        .HasDatabaseName("idx_provider_record_groups_state");
+
+                    b.ToTable("provider_record_groups", (string)null);
+                });
+
+            modelBuilder.Entity("Chronicle.Core.Models.ProviderRecordGroupMember", b =>
+                {
+                    b.Property<int>("GroupId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("group_id");
+
+                    b.Property<int>("RecordId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("record_id");
+
+                    b.HasKey("GroupId", "RecordId");
+
+                    b.HasIndex("RecordId")
+                        .HasDatabaseName("idx_provider_record_group_members_record");
+
+                    b.ToTable("provider_record_group_members", (string)null);
+                });
+
+            modelBuilder.Entity("Chronicle.Core.Models.ProviderRecordVersion", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("id");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("BLOB")
+                        .HasColumnName("content");
+
+                    b.Property<string>("ContentHash")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("content_hash");
+
+                    b.Property<DateTime>("FetchedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("fetched_at");
+
+                    b.Property<int>("RecordId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("record_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecordId", "FetchedAt")
+                        .HasDatabaseName("idx_provider_record_versions");
+
+                    b.ToTable("provider_record_versions", (string)null);
+                });
+
             modelBuilder.Entity("Chronicle.Core.Models.ScanFolder", b =>
                 {
                     b.Property<int>("Id")
@@ -2039,6 +2258,36 @@ namespace Chronicle.Data.Migrations
                     b.Navigation("PersonMediaItem");
                 });
 
+            modelBuilder.Entity("Chronicle.Core.Models.ProviderRecordGroupMember", b =>
+                {
+                    b.HasOne("Chronicle.Core.Models.ProviderRecordGroup", "Group")
+                        .WithMany("Members")
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Chronicle.Core.Models.ProviderRecord", "Record")
+                        .WithMany()
+                        .HasForeignKey("RecordId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Group");
+
+                    b.Navigation("Record");
+                });
+
+            modelBuilder.Entity("Chronicle.Core.Models.ProviderRecordVersion", b =>
+                {
+                    b.HasOne("Chronicle.Core.Models.ProviderRecord", "Record")
+                        .WithMany("Versions")
+                        .HasForeignKey("RecordId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Record");
+                });
+
             modelBuilder.Entity("Chronicle.Core.Models.ScanFolder", b =>
                 {
                     b.HasOne("Chronicle.Core.Models.MediaType", "MediaType")
@@ -2113,6 +2362,16 @@ namespace Chronicle.Data.Migrations
             modelBuilder.Entity("Chronicle.Core.Models.MediaList", b =>
                 {
                     b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("Chronicle.Core.Models.ProviderRecord", b =>
+                {
+                    b.Navigation("Versions");
+                });
+
+            modelBuilder.Entity("Chronicle.Core.Models.ProviderRecordGroup", b =>
+                {
+                    b.Navigation("Members");
                 });
 
             modelBuilder.Entity("Chronicle.Core.Models.User", b =>

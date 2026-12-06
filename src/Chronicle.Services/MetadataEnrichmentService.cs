@@ -1451,6 +1451,29 @@ public class MetadataEnrichmentService(
         statsCache?.Invalidate();
     }
 
+    /// <inheritdoc />
+    public async Task ApplyContributionAsync(int mediaItemId, string pluginId, MediaMetadata partial, CancellationToken ct = default)
+    {
+        await using var scope = scopeFactory.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ChronicleDbContext>();
+        var item = await db.MediaItems.Include(i => i.MediaType).FirstOrDefaultAsync(i => i.Id == mediaItemId, ct);
+        if (item is null) return;
+
+        var existing = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(item.MetadataJson ?? "{}") ?? [];
+        var current = existing.TryGetValue(pluginId, out var blob) && blob.ValueKind == JsonValueKind.Object
+            ? JsonSerializer.Deserialize<MediaMetadata>(blob.GetRawText(), MetadataBlobOptions) ?? new MediaMetadata()
+            : new MediaMetadata();
+        if (string.IsNullOrEmpty(current.ExternalId)) current.ExternalId = partial.ExternalId;
+        if (string.IsNullOrEmpty(current.Source)) current.Source = partial.Source;
+        if (string.IsNullOrEmpty(current.Title)) current.Title = item.Name ?? partial.Title;
+
+        var merged = Chronicle.Services.ProviderRecords.ContributionMerge.Overlay(current, partial);
+        MergeMetadata(item, pluginId, merged);
+        await resolutionService.ResolveAsync(item, db, ct);
+        await ResolveCreditsAsync(db, item, pluginId, merged, ct);
+        await db.SaveChangesAsync(ct);
+    }
+
     public async Task SkipAsync(int mediaItemId, string pluginId, CancellationToken ct = default)
     {
         await using var scope = scopeFactory.CreateAsyncScope();
@@ -2586,6 +2609,20 @@ public class MetadataEnrichmentService(
                 // subdomain, stale/malformed link) can be caught before it's persisted and
                 // shown to the user as if it were good data.
                 await urlValidator.ValidateAndCleanAsync(result, ct);
+                // A provider that describes its subject with far more records than an item can hold hands them over here: they are
+                // saved (or queued for the background fetch) and removed, so none reaches item metadata. What the provider's own
+                // record group already added to this item (its composition) is laid over the fresh result so a refresh keeps it.
+                var recordStore = new Chronicle.Services.ProviderRecords.ProviderRecordStore(db);
+                if (await recordStore.SaveFromResultAsync(row.PluginId, result, ct, row.MediaItem!.MediaType?.IsPersonType == true) > 0)
+                {
+                    // Records were queued: the one job that fetches them starts now unless it is running (a plugin without that task
+                    // declared answers NotFound, which is fine).
+                    using var schedulerScope = scopeFactory.CreateScope();
+                    var scheduler = schedulerScope.ServiceProvider.GetService<ITaskSchedulerService>();
+                    if (scheduler is not null)
+                        _ = scheduler.TriggerNowAsync($"{row.PluginId}:fetch-referenced-records", CancellationToken.None);
+                }
+                result = await recordStore.OverlayStoredContributionAsync(row.PluginId, result, ct);
                 MergeMetadata(row.MediaItem!, row.PluginId, result);
                 await resolutionService.ResolveAsync(row.MediaItem!, db, ct);
                 await ResolveCreditsAsync(db, row.MediaItem!, row.PluginId, result, ct);

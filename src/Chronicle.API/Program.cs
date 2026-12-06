@@ -214,6 +214,7 @@ builder.Services.AddScoped<ISyncOrchestrationService, SyncOrchestrationService>(
 builder.Services.AddScoped<Chronicle.Services.Export.IExportService, Chronicle.Services.Export.ExportService>();
 builder.Services.AddSingleton<ISyncJobTracker, SyncJobTracker>();
 builder.Services.AddScoped<IPluginTaskRunner, PluginTaskRunner>();
+builder.Services.AddScoped<Chronicle.Services.ProviderRecords.IProviderRecordJob, Chronicle.Services.ProviderRecords.ProviderRecordJob>();
 builder.Services.AddScoped<IKodiDeviceService, KodiDeviceService>();
 
 // ── In-memory cache (used for plugin favicon proxy caching) ───────────────────

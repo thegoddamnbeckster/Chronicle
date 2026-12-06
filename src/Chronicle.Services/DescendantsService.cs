@@ -22,6 +22,14 @@ public interface IDescendantsService
 
     /// <summary>Creates whatever is missing beneath the root item. Existing items are never changed or removed. Returns how many were created.</summary>
     Task<int> EnsureDescendantsAsync(int rootItemId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Creates the items a provider's record job listed beneath another item (an artist's albums), found by the provider's id for the
+    /// parent. Only a library artist is given albums: a top-level, non-stub item of a type with a hierarchy. Existing items are never
+    /// changed or removed; a child already in the library under the same name is given the provider's id instead of a twin.
+    /// Returns how many were created.
+    /// </summary>
+    Task<int> EnsureListedChildrenAsync(string pluginId, string parentKey, IReadOnlyList<ProviderChild> children, CancellationToken ct = default);
 }
 
 public sealed class DescendantsService : IDescendantsService
@@ -75,6 +83,62 @@ public sealed class DescendantsService : IDescendantsService
             else
             {
                 _log.LogInformation("Descendants of {ItemId} \"{Name}\" ({Type}): nothing to create", root.Id, root.Name, root.MediaType.Name);
+            }
+            return created.Count;
+        }
+        finally { gate.Release(); }
+    }
+
+    public async Task<int> EnsureListedChildrenAsync(string pluginId, string parentKey, IReadOnlyList<ProviderChild> children, CancellationToken ct = default)
+    {
+        if (children.Count == 0 || string.IsNullOrWhiteSpace(parentKey)) return 0;
+        var source = PluginIdHelper.ToSource(pluginId);
+        var parent = await _db.MediaItems.Include(m => m.MediaType)
+            .FirstOrDefaultAsync(m => m.ExternalIds.Any(e => e.Source == source && e.ExternalId == parentKey), ct);
+        if (parent?.MediaType is null || parent.IsStub || parent.ParentId.HasValue || parent.HierarchyLevel != 0 || !HasDescendants(parent.MediaType))
+            return 0;
+
+        var gate = RootLocks.GetOrAdd(parent.Id, _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(ct);
+        try
+        {
+            var existing = await _db.MediaItems.Where(m => m.ParentId == parent.Id).ToListAsync(ct);
+            var held = await _db.MediaExternalIds.AsNoTracking()
+                .Where(e => e.Source == source && existing.Select(x => x.Id).Contains(e.MediaItemId)).ToListAsync(ct);
+            var created = new List<int>();
+
+            foreach (var child in children)
+            {
+                ct.ThrowIfCancellationRequested();
+                if (string.IsNullOrWhiteSpace(child.Title) || string.IsNullOrWhiteSpace(child.ExternalId) || created.Count >= MaxItemsPerRoot) continue;
+                if (held.Any(h => h.ExternalId == child.ExternalId)) continue;                 // already here under this id
+
+                // Another item may already hold this id elsewhere in the library: never give one id to two items.
+                if (await _db.MediaExternalIds.AnyAsync(e => e.Source == source && e.ExternalId == child.ExternalId, ct)) continue;
+
+                var match = existing.FirstOrDefault(e => HasSameName(e, child)
+                    && !held.Any(h => h.MediaItemId == e.Id));
+                MediaItem item;
+                if (match is not null)
+                {
+                    item = match;
+                }
+                else
+                {
+                    item = await _media.CreateAsync(new CreateMediaRequest(
+                        parent.MediaTypeId, parent.Id, child.Title, child.Year, child.Overview, child.PosterUrl, child.RuntimeMinutes,
+                        HierarchyLevel: 1, Number: child.Number), ct);
+                    existing.Add(item);
+                    created.Add(item.Id);
+                }
+                await AttachExternalIdAsync(item, pluginId, child.ExternalId, ct);
+                await _db.SaveChangesAsync(ct);
+            }
+
+            if (created.Count > 0)
+            {
+                await _fileScan.SeedPendingEnrichmentAsync(created, parent.MediaType.Name, ct);
+                _log.LogInformation("{PluginId} listed {Count} new item(s) beneath {ItemId} \"{Name}\"", pluginId, created.Count, parent.Id, parent.Name);
             }
             return created.Count;
         }

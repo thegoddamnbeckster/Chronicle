@@ -32,6 +32,12 @@ public interface IMetadataEnrichmentService
     Task EnrichItemAsync(int mediaItemId,
                          EnrichmentOptions options, CancellationToken ct = default);
 
+    /// <summary>
+    /// Lays what a provider's record group adds to an item (see <c>IProviderRecordSource.ComposeAsync</c>) over the item's stored result
+    /// for that plugin, then resolves fields and credits as an ordinary enrichment does.
+    /// </summary>
+    Task ApplyContributionAsync(int mediaItemId, string pluginId, Chronicle.Plugins.Models.MediaMetadata partial, CancellationToken ct = default);
+
     /// <summary>Returns the enrichment row per plugin for a given item.</summary>
     Task<IReadOnlyList<EnrichmentRecord>> GetEnrichmentRecordsAsync(
         int mediaItemId, CancellationToken ct = default);

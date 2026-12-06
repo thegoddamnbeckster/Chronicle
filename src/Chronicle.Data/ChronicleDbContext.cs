@@ -161,6 +161,10 @@ namespace Chronicle.Data
         public DbSet<PersonHeadshot> PersonHeadshots { get; set; } = null!;
         public DbSet<PersonNameKey> PersonNameKeys { get; set; } = null!;
         public DbSet<PersonEvidenceRecord> PersonEvidenceRecords { get; set; } = null!;
+        public DbSet<ProviderRecord> ProviderRecords { get; set; } = null!;
+        public DbSet<ProviderRecordVersion> ProviderRecordVersions { get; set; } = null!;
+        public DbSet<ProviderRecordGroup> ProviderRecordGroups { get; set; } = null!;
+        public DbSet<ProviderRecordGroupMember> ProviderRecordGroupMembers { get; set; } = null!;
         public DbSet<PersonProviderCredit> PersonProviderCredits { get; set; } = null!;
         public DbSet<KodiDevice> KodiDevices { get; set; } = null!;
         public DbSet<KodiLibraryId> KodiLibraryIds { get; set; } = null!;
@@ -705,6 +709,79 @@ namespace Chronicle.Data
                 e.Property(x => x.CreditsJson).HasColumnName("credits_json").IsRequired();
                 e.Property(x => x.FetchedAt).HasColumnName("fetched_at");
                 e.HasIndex(x => new { x.Source, x.ExternalId }).IsUnique().HasDatabaseName("idx_person_evidence_unique");
+            });
+
+            modelBuilder.Entity<ProviderRecord>(e =>
+            {
+                e.ToTable("provider_records");
+                e.HasKey(x => x.Id);
+                e.Property(x => x.Id).HasColumnName("id").ValueGeneratedOnAdd();
+                e.Property(x => x.PluginId).HasColumnName("plugin_id").IsRequired();
+                e.Property(x => x.Key).HasColumnName("key").IsRequired();
+                e.Property(x => x.Kind).HasColumnName("kind").IsRequired();
+                e.Property(x => x.SubjectKey).HasColumnName("subject_key");
+                e.Property(x => x.OwnerUserId).HasColumnName("owner_user_id");
+                e.Property(x => x.State).HasColumnName("state").IsRequired();
+                e.Property(x => x.Priority).HasColumnName("priority");
+                e.Property(x => x.DueAt).HasColumnName("due_at");
+                e.Property(x => x.Attempts).HasColumnName("attempts");
+                e.Property(x => x.LastError).HasColumnName("last_error");
+                e.Property(x => x.RefreshAfterSeconds).HasColumnName("refresh_after_seconds");
+                e.Property(x => x.GroupKey).HasColumnName("group_key");
+                e.Property(x => x.Title).HasColumnName("title");
+                e.Property(x => x.Url).HasColumnName("url");
+                e.Property(x => x.SummaryJson).HasColumnName("summary_json");
+                e.Property(x => x.SearchText).HasColumnName("search_text");
+                e.Property(x => x.ReferencesJson).HasColumnName("references_json");
+                e.Property(x => x.RequestedAt).HasColumnName("requested_at");
+                e.Property(x => x.FetchedAt).HasColumnName("fetched_at");
+                e.Property(x => x.ConfirmedAt).HasColumnName("confirmed_at");
+                e.Property(x => x.GoneAt).HasColumnName("gone_at");
+                e.Property(x => x.DelistedAt).HasColumnName("delisted_at");
+                e.HasIndex(x => new { x.PluginId, x.Key }).IsUnique().HasDatabaseName("idx_provider_records_key");
+                e.HasIndex(x => new { x.PluginId, x.State, x.Priority, x.DueAt }).HasDatabaseName("idx_provider_records_queue");
+                e.HasIndex(x => new { x.PluginId, x.SubjectKey, x.Kind }).HasDatabaseName("idx_provider_records_subject");
+                e.HasMany(x => x.Versions).WithOne(v => v.Record).HasForeignKey(v => v.RecordId).OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<ProviderRecordVersion>(e =>
+            {
+                e.ToTable("provider_record_versions");
+                e.HasKey(x => x.Id);
+                e.Property(x => x.Id).HasColumnName("id").ValueGeneratedOnAdd();
+                e.Property(x => x.RecordId).HasColumnName("record_id");
+                e.Property(x => x.Content).HasColumnName("content").IsRequired();
+                e.Property(x => x.ContentHash).HasColumnName("content_hash").IsRequired();
+                e.Property(x => x.FetchedAt).HasColumnName("fetched_at");
+                e.HasIndex(x => new { x.RecordId, x.FetchedAt }).HasDatabaseName("idx_provider_record_versions");
+            });
+
+            modelBuilder.Entity<ProviderRecordGroup>(e =>
+            {
+                e.ToTable("provider_record_groups");
+                e.HasKey(x => x.Id);
+                e.Property(x => x.Id).HasColumnName("id").ValueGeneratedOnAdd();
+                e.Property(x => x.PluginId).HasColumnName("plugin_id").IsRequired();
+                e.Property(x => x.GroupKey).HasColumnName("group_key").IsRequired();
+                e.Property(x => x.SubjectKey).HasColumnName("subject_key");
+                e.Property(x => x.State).HasColumnName("state").IsRequired();
+                e.Property(x => x.Attempts).HasColumnName("attempts");
+                e.Property(x => x.LastError).HasColumnName("last_error");
+                e.Property(x => x.SharedKeysJson).HasColumnName("shared_keys_json");
+                e.Property(x => x.ComposedAt).HasColumnName("composed_at");
+                e.HasIndex(x => new { x.PluginId, x.GroupKey }).IsUnique().HasDatabaseName("idx_provider_record_groups_key");
+                e.HasIndex(x => new { x.PluginId, x.State }).HasDatabaseName("idx_provider_record_groups_state");
+            });
+
+            modelBuilder.Entity<ProviderRecordGroupMember>(e =>
+            {
+                e.ToTable("provider_record_group_members");
+                e.HasKey(x => new { x.GroupId, x.RecordId });
+                e.Property(x => x.GroupId).HasColumnName("group_id");
+                e.Property(x => x.RecordId).HasColumnName("record_id");
+                e.HasOne(x => x.Group).WithMany(g => g.Members).HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Cascade);
+                e.HasOne(x => x.Record).WithMany().HasForeignKey(x => x.RecordId).OnDelete(DeleteBehavior.Cascade);
+                e.HasIndex(x => x.RecordId).HasDatabaseName("idx_provider_record_group_members_record");
             });
 
             modelBuilder.Entity<MediaItemAlias>(e =>

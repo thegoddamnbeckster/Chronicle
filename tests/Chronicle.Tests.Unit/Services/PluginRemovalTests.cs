@@ -81,6 +81,25 @@ public class PluginRemovalTests
     }
 
     [Fact]
+    public async Task RemovingAPlugin_RemovesItsHeldRecordsAndGroups_AndNoOneElses()
+    {
+        await using var db = MakeDb();
+        var (pluginDbId, _) = await SeedAsync(db);
+        db.ProviderRecords.Add(new ProviderRecord { PluginId = Id, Key = "r1", Kind = "release", State = ProviderRecordState.Held });
+        db.ProviderRecords.Add(new ProviderRecord { PluginId = "chronicle.plugin.other", Key = "r1", Kind = "release", State = ProviderRecordState.Held });
+        db.ProviderRecordGroups.Add(new ProviderRecordGroup { PluginId = Id, GroupKey = "g1" });
+        db.ProviderRecordGroups.Add(new ProviderRecordGroup { PluginId = "chronicle.plugin.other", GroupKey = "g1" });
+        await db.SaveChangesAsync();
+
+        await Service(db).UninstallPluginAsync(pluginDbId);
+
+        Assert.DoesNotContain(db.ProviderRecords, r => r.PluginId == Id);
+        Assert.DoesNotContain(db.ProviderRecordGroups, g => g.PluginId == Id);
+        Assert.Single(db.ProviderRecords);
+        Assert.Single(db.ProviderRecordGroups);
+    }
+
+    [Fact]
     public async Task RemovingAPlugin_LeavesEveryOtherPluginsDataAlone()
     {
         await using var db = MakeDb();

@@ -351,6 +351,9 @@ public class PluginService : IPluginService
         var credits     = await RemoveInChunksAsync(() => _db.MediaCredits.Where(c => c.Source == sourceKey), ct);
         var headshots   = await RemoveInChunksAsync(() => _db.PersonHeadshots.Where(h => h.Source == sourceKey), ct);
         var personCredits = await RemoveInChunksAsync(() => _db.PersonProviderCredits.Where(c => c.Source == sourceKey), ct);
+        // The record store: groups (their members go with them) and records (their versions go with them), in chunks.
+        var groups      = await RemoveInChunksAsync(() => _db.ProviderRecordGroups.Where(g => g.PluginId == pluginId), ct);
+        var records     = await RemoveInChunksAsync(() => _db.ProviderRecords.Where(r => r.PluginId == pluginId), ct);
         var tasks       = await RemoveInChunksAsync(() => _db.BackgroundTasks.Where(t => t.PluginId == pluginId), ct);
         var notices     = await RemoveInChunksAsync(() => _db.Notifications.Where(n => n.DedupeKey != null && n.DedupeKey.Contains(pluginId)), ct);
 
@@ -371,9 +374,9 @@ public class PluginService : IPluginService
 
         _log.Information(
             "Removed plugin {PluginId} -- {EnrichmentCount} enrichment rows, {ExternalIdCount} external ids, {CreditCount} credits, " +
-            "{HeadshotCount} headshots, {PersonCreditCount} person credits, {TaskCount} background tasks, {NoticeCount} notifications, " +
+            "{HeadshotCount} headshots, {PersonCreditCount} person credits, {GroupCount} record groups, {RecordCount} records, {TaskCount} background tasks, {NoticeCount} notifications, " +
             "data on {ItemCount} items re-resolved, {SettingCount} settings cleaned, folder {Files}",
-            pluginId, enrichment, externalIds, credits, headshots, personCredits, tasks, notices, items, settings, files);
+            pluginId, enrichment, externalIds, credits, headshots, personCredits, groups, records, tasks, notices, items, settings, files);
     }
 
     /// <summary>Deletes every row the query returns, a chunk at a time (each chunk atomic), and returns how many there were.</summary>

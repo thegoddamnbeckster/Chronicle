@@ -176,7 +176,7 @@ public sealed class TaskSchedulerService : BackgroundService, ITaskSchedulerServ
     {
         if (pluginId is null || !taskId.Contains(':')) return false;
         var bare = taskId[(taskId.IndexOf(':') + 1)..];
-        return bare is "fetch-missing-metadata" or "delta-sync";
+        return bare is "fetch-missing-metadata" or "delta-sync" or "fetch-referenced-records";
     }
 
     /// <summary>Records that a resumable task started or finished, so a restart can tell which were cut off. Never throws: a busy
