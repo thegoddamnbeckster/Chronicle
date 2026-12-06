@@ -489,3 +489,20 @@ has no title it may send, `POST /api/v1/scrobble/unidentified` once for that fau
   as the user leaves. Reporting any of those moves the user's progress wrongly.
 * A "loading" signal does not always mean a new item: some players raise it during a seek.
 * Do not write titles or secrets to logs.
+
+## Holding more records than one item can carry (`IProviderRecordSource`)
+
+Optional, beside `IMetadataProvider`. A provider whose subject has far more records than an item holds (every pressing of an album, each
+label) returns them on `MediaMetadata.Records` (kept whole, as the provider sent them) and names the ones it did not read on
+`MediaMetadata.RecordRefs`. Neither reaches the item's own metadata. Chronicle stores records in `provider_records` (a version is kept only
+when the content changed), fetches the referenced ones in the background job `fetch-referenced-records` (declare it under
+`background_tasks`; the job starts itself when records are queued) and asks the plugin to `ComposeAsync` a group (usually an album) from what
+is held. What a composition returns is stored as a contribution and merged into the item on every refresh, so it is never lost.
+
+- `FetchRecordAsync` throws `KeyNotFoundException` when a record is gone, `PluginAuthException` when the credential is refused, and an
+  exception with `Data["RetryAfter"]` (a `TimeSpan`) to ask for a pause. A 403 is answered with `Unavailable(NotPermitted)`.
+- Keep what changes on its own (counts, prices, ratings) in a record apart from what does not, or every fetch makes a new version.
+- Composing runs with whatever is held; `IHeldRecords.Missing` lists what is not. Leave out whatever needs everything (a combined score).
+- `RecordRef.SkipForPeople` drops a reference for a person item that shares the provider's id.
+- Items listed beneath another (an artist's albums) come back as `RecordFetch.Children`; Chronicle creates them under library artists only.
+- Removing the plugin removes its records and groups with everything else it put in Chronicle.
