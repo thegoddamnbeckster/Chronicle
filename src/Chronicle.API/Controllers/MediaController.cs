@@ -316,13 +316,23 @@ namespace Chronicle.API.Controllers
 
             var rows = await _context.UserGameOwnerships.AsNoTracking()
                 .Where(o => o.UserId == userId && o.MediaItemId == id)
-                .OrderBy(o => o.Source).ThenBy(o => o.Platform)
+                .OrderBy(o => o.Source).ThenBy(o => o.Platform).ThenBy(o => o.SourceId)
                 .ToListAsync(ct);
 
             var dtos = rows.Select(o => new MediaOwnershipDto(
                 o.Source, o.Platform, o.PlaytimeMinutes, o.LastPlayedAt, o.AcquiredAt, o.OwnedViaSubscription, o.IsWishlist,
-                ParseTags(o.TagsJson))).ToList();
+                ParseTags(o.TagsJson))
+            {
+                SourceId = o.SourceId, Details = ParseJson(o.DetailsJson), NotReportedSince = o.NotReportedSince, WishEndedAt = o.WishEndedAt,
+            }).ToList();
             return Ok(ApiResponse<List<MediaOwnershipDto>>.Ok(dtos));
+        }
+
+        private static System.Text.Json.JsonElement? ParseJson(string? json)
+        {
+            if (string.IsNullOrWhiteSpace(json)) return null;
+            try { using var doc = System.Text.Json.JsonDocument.Parse(json); return doc.RootElement.Clone(); }
+            catch (System.Text.Json.JsonException) { return null; }
         }
 
         private static List<string> ParseTags(string? json)

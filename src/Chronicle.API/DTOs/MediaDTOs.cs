@@ -245,7 +245,15 @@ namespace Chronicle.API.DTOs
     /// <summary>One platform's hold on a title for the signed-in user. PlaytimeMinutes null = the platform does not say; 0 = owned, never started.</summary>
     public record MediaOwnershipDto(
         string Source, string Platform, int? PlaytimeMinutes, DateTime? LastPlayedAt, DateTime? AcquiredAt,
-        bool OwnedViaSubscription, bool IsWishlist, List<string> Tags);
+        bool OwnedViaSubscription, bool IsWishlist, List<string> Tags)
+    {
+        /// <summary>The platform's own id for this copy or wish ("release:R#instance"); with a copy, what tells two copies of one title apart.</summary>
+        public string SourceId { get; init; } = "";
+        /// <summary>What is particular to this copy (notes, condition, folder, fields), exactly as the platform gave it; null when none.</summary>
+        public System.Text.Json.JsonElement? Details { get; init; }
+        public DateTime? NotReportedSince { get; init; }
+        public DateTime? WishEndedAt { get; init; }
+    }
 
     public record MergeRequestDto(int TargetId, int WinnerId);
 

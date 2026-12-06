@@ -9,7 +9,7 @@ import { getMediaTypes } from '@/api/media'
 import { childrenLabel as childrenLabelFor, statusLabel } from '@/utils/typeWording'
 import { getLibraryEntryForMedia, getLibraryEntriesForMediaIds, getLibrarySectionIds, addToLibrary, updateLibraryEntry, resetWatchProgress } from '@/api/library'
 import { posterProgressPercent } from '@/utils/posterProgress'
-import { ownershipSummary } from '@/utils/ownership'
+import { ownershipSummary, ownershipTitle } from '@/utils/ownership'
 import { sortChildItems } from '@/utils/childOrder'
 import { loadPrefs } from '@/utils/libraryPrefs'
 import { loadSortSettings } from '@/utils/sortSettings'
@@ -1344,8 +1344,8 @@ export default function MediaDetailPage({ embeddedId }: { embeddedId?: number } 
                     ) : null
                   })()}
                   {ownership.map(o => (
-                    <span key={`${o.source}:${o.platform}`} className={styles.stripStat}
-                      title={`${o.platform}${o.tags.length ? ` (${o.tags.join(', ')})` : ''}`}>
+                    <span key={`${o.source}:${o.platform}:${o.sourceId ?? ''}`} className={styles.stripStat}
+                      title={ownershipTitle(o)}>
                       <strong>{ownershipSummary(o)}</strong>
                     </span>
                   ))}

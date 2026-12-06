@@ -493,6 +493,32 @@ public class PluginsController : ControllerBase
         }
     }
 
+    // ── GET /api/v1/plugins/{id}/account ──────────────────────────────────────
+
+    /// <summary>The account a plugin holds for its owner (profile, folders, lists ...), each section as last reported. Only the bound user may read it:
+    /// to anyone else, an administrator included, the plugin simply has no account.</summary>
+    [HttpGet("{id:int}/account")]
+    public async Task<IActionResult> GetAccount(int id, CancellationToken ct)
+    {
+        var plugin = await _pluginService.GetPluginAsync(id);
+        if (plugin is null || CurrentUserId is not { } me || await _accounts.GetOwnerIdAsync(plugin.PluginId, ct) != me)
+            return NotFound(ApiResponse<object>.Fail("ACCOUNT_NOT_FOUND", "This plugin has no account for you."));
+
+        await using var scope = _scopeFactory.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ChronicleDbContext>();
+        var rows = await db.PluginAccountRecords.AsNoTracking().Where(r => r.PluginId == plugin.PluginId && r.UserId == me).ToListAsync(ct);
+        var sections = rows.GroupBy(r => r.Section).Select(g => g.OrderByDescending(r => r.FetchedAt).ThenByDescending(r => r.Id).First())
+            .OrderBy(r => r.Section)
+            .Select(r =>
+            {
+                JsonElement? content = null;
+                try { using var doc = JsonDocument.Parse(Chronicle.Services.ProviderRecords.ProviderRecordStore.Decompress(r.Content)); content = doc.RootElement.Clone(); }
+                catch (JsonException) { }
+                return new { section = r.Section, fetchedAt = r.FetchedAt, content };
+            }).ToList();
+        return Ok(ApiResponse<object>.Ok(new { sections }));
+    }
+
     // ── POST /api/v1/plugins/{id}/account-owner ───────────────────────────────
 
     /// <summary>"This is my account": binds a plugin whose account setting is already saved to the caller (Admin only).</summary>

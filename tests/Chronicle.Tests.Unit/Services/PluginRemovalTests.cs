@@ -81,6 +81,25 @@ public class PluginRemovalTests
     }
 
     [Fact]
+    public async Task RemovingAPlugin_RemovesItsAccountRecordsAndOwner_AndNoOneElses()
+    {
+        await using var db = MakeDb();
+        var (pluginDbId, _) = await SeedAsync(db);
+        db.Users.Add(new User { Id = 7, Username = "u", Email = "u@x", PasswordHash = "x" });
+        await db.SaveChangesAsync();
+        db.PluginAccountOwners.AddRange(new PluginAccountOwner { PluginId = Id, UserId = 7, BoundAt = DateTime.UtcNow }, new PluginAccountOwner { PluginId = "chronicle.plugin.other", UserId = 7, BoundAt = DateTime.UtcNow });
+        db.PluginAccountRecords.AddRange(
+            new PluginAccountRecord { PluginId = Id, UserId = 7, Section = "profile", Content = [1], ContentHash = "h", FetchedAt = DateTime.UtcNow },
+            new PluginAccountRecord { PluginId = "chronicle.plugin.other", UserId = 7, Section = "profile", Content = [1], ContentHash = "h", FetchedAt = DateTime.UtcNow });
+        await db.SaveChangesAsync();
+
+        await Service(db).UninstallPluginAsync(pluginDbId);
+
+        Assert.Equal("chronicle.plugin.other", Assert.Single(db.PluginAccountOwners).PluginId);
+        Assert.Equal("chronicle.plugin.other", Assert.Single(db.PluginAccountRecords).PluginId);
+    }
+
+    [Fact]
     public async Task RemovingAPlugin_RemovesItsHeldRecordsAndGroups_AndNoOneElses()
     {
         await using var db = MakeDb();

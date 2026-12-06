@@ -354,6 +354,9 @@ public class PluginService : IPluginService
         // The record store: groups (their members go with them) and records (their versions go with them), in chunks.
         var groups      = await RemoveInChunksAsync(() => _db.ProviderRecordGroups.Where(g => g.PluginId == pluginId), ct);
         var records     = await RemoveInChunksAsync(() => _db.ProviderRecords.Where(r => r.PluginId == pluginId), ct);
+        // The account a plugin held for its owner, and who it was bound to, go with the plugin; the user's own library rows stay.
+        await RemoveInChunksAsync(() => _db.PluginAccountRecords.Where(r => r.PluginId == pluginId), ct);
+        await RemoveInChunksAsync(() => _db.PluginAccountOwners.Where(o => o.PluginId == pluginId), ct);
         var tasks       = await RemoveInChunksAsync(() => _db.BackgroundTasks.Where(t => t.PluginId == pluginId), ct);
         var notices     = await RemoveInChunksAsync(() => _db.Notifications.Where(n => n.DedupeKey != null && n.DedupeKey.Contains(pluginId)), ct);
 

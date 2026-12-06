@@ -193,6 +193,14 @@ export interface MediaOwnership {
   ownedViaSubscription: boolean
   isWishlist: boolean
   tags: string[]
+  /** The platform's id for this copy or wish ("release:R#instance"): two copies of one title are told apart by it. */
+  sourceId?: string
+  /** What is particular to this copy (notes, condition, folder, fields), as the platform gave it. */
+  details?: Record<string, unknown> | null
+  /** Since when a complete library no longer returned it. */
+  notReportedSince?: string | null
+  /** When a copy of the same title ended this wish. */
+  wishEndedAt?: string | null
 }
 
 export interface PersonListItem {

@@ -21,7 +21,15 @@ export function platformName(source: string): string {
 /** What the page says about one platform's hold on a title: "Steam: 56.4 hours, last played 4 Nov 2026". */
 export function ownershipSummary(o: MediaOwnership): string {
   const name = platformName(o.source)
+  if (o.isWishlist && o.wishEndedAt) return `${name}: you wished for this and now have it`
   if (o.isWishlist) return `On your ${name} wishlist`
+  if (o.sourceId?.includes('#')) {
+    // One copy of a title the user may hold several of (a record on vinyl, another on CD).
+    const parts = [`${o.platform || 'copy'} copy`]
+    if (o.acquiredAt) parts.push(`added ${new Date(o.acquiredAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`)
+    if (o.notReportedSince) parts.push(`no longer in your ${name} collection since ${new Date(o.notReportedSince).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`)
+    return `${name}: ${parts.join(', ')}`
+  }
   const parts: string[] = []
   if (o.playtimeMinutes == null) parts.push('owned')
   else if (o.playtimeMinutes < 1) parts.push('owned, never played')
@@ -29,4 +37,12 @@ export function ownershipSummary(o: MediaOwnership): string {
   if (o.lastPlayedAt) parts.push(`last played ${new Date(o.lastPlayedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`)
   if (o.ownedViaSubscription) parts.push('through a subscription')
   return `${name}: ${parts.join(', ')}`
+}
+
+/** The tooltip on a copy: where it is held, its tags, and whatever is particular to this copy (condition, notes, folder, fields). */
+export function ownershipTitle(o: MediaOwnership): string {
+  const head = `${o.platform}${o.tags.length ? ` (${o.tags.join(', ')})` : ''}`
+  if (!o.details) return head
+  const lines = Object.entries(o.details).map(([k, v]) => `${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`)
+  return [head, ...lines].join('\n')
 }

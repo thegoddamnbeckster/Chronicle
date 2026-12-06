@@ -40,3 +40,19 @@ describe('ownershipSummary', () => {
     expect(ownershipSummary(own({ source: 'xbox', playtimeMinutes: 90, ownedViaSubscription: true }))).toBe('Xbox: 1 h 30 min, through a subscription')
   })
 })
+
+describe('ownershipSummary for copies', () => {
+  const copy = (over: Partial<MediaOwnership>): MediaOwnership => ({
+    source: 'discogs', platform: 'Vinyl', playtimeMinutes: null, lastPlayedAt: null, acquiredAt: null,
+    ownedViaSubscription: false, isWishlist: false, tags: [], sourceId: 'release:1#10', ...over,
+  })
+  it('says which copy it is', () => {
+    expect(ownershipSummary(copy({}))).toBe('Discogs: Vinyl copy')
+  })
+  it('says a copy the collection no longer returns is not there since a date', () => {
+    expect(ownershipSummary(copy({ notReportedSince: '2026-11-04T12:00:00Z' }))).toContain('no longer in your Discogs collection since')
+  })
+  it('says a wish a copy has met is met', () => {
+    expect(ownershipSummary(copy({ isWishlist: true, sourceId: 'release:1#want', wishEndedAt: '2026-11-04T12:00:00Z' }))).toBe('Discogs: you wished for this and now have it')
+  })
+})
