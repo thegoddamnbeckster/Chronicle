@@ -217,6 +217,11 @@ $PluginProjects = @(
         OutputDir  = Join-Path $PluginsDir "chronicle.plugin.deezer"
     },
     @{
+        Project    = Join-Path (Split-Path $RepoRoot -Parent) "Chronicle.Plugin.Discogs\Chronicle.Plugin.Discogs.csproj"
+        DllName    = "Chronicle.Plugin.Discogs.dll"
+        OutputDir  = Join-Path $PluginsDir "chronicle.plugin.discogs"
+    },
+    @{
         Project    = Join-Path (Split-Path $RepoRoot -Parent) "Chronicle.Plugin.TheAudioDB\Chronicle.Plugin.TheAudioDB.csproj"
         DllName    = "Chronicle.Plugin.TheAudioDB.dll"
         OutputDir  = Join-Path $PluginsDir "chronicle.plugin.theaudiodb"

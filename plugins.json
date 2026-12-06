@@ -135,6 +135,14 @@
       ]
     },
     {
+      "plugin_id": "chronicle.plugin.discogs",
+      "github_repo": "thegoddamnbeckster/Chronicle.Plugin.Discogs",
+      "tags": [
+        "music",
+        "metadata"
+      ]
+    },
+    {
       "plugin_id": "chronicle.plugin.theaudiodb",
       "github_repo": "thegoddamnbeckster/Chronicle.Plugin.TheAudioDB",
       "tags": [

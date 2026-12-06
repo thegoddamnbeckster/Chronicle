@@ -1,6 +1,6 @@
 # Discogs plugin (`Chronicle.Plugin.Discogs`): design
 
-2026-12-04, fourteenth revision (independent reviews, section 19; probes, section 4). Status: **designed, not built. The G1 design gate is NOT passed** (section 17).
+2026-12-04, fourteenth revision (independent reviews, section 19; probes, section 4). Status: **phase 1 (the metadata plugin, 1.0.0) is built; the rest is designed, not built.** The G1 design gate is NOT passed (section 17); phase 1 uses only the current host contracts.
 Written against [`PLUGIN_DEVELOPMENT_GUIDE.md`](../PLUGIN_DEVELOPMENT_GUIDE.md) ("Guide n") and the
 [`PLUGIN_NEW_TYPE_CHECKLIST.md`](../PLUGIN_NEW_TYPE_CHECKLIST.md) it sends the reader to; the run record is section 18.
 Replaces the February sketch in [`PLUGIN_DISCOGS.md`](../plugins/PLUGIN_DISCOGS.md).
