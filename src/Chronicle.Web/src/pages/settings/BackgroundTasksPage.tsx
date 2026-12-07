@@ -349,6 +349,7 @@ return (
             </tbody>
           </table>
           </div>
+          <RecordsSection />
         </div>
       )}
     </div>
@@ -383,8 +384,8 @@ function RecordsSection() {
   }
 
   return (
-    <div className={styles.enrichmentSection} data-testid="records-section">
-      <div className={styles.sectionHeader}><h2 className={styles.sectionTitle}>Provider Records</h2></div>
+    <div data-testid="records-section" style={{ marginTop: '1.25rem', paddingTop: '1rem', borderTop: '1px solid var(--border)' }}>
+      <h3 style={{ margin: '0 0 0.5rem', fontSize: '0.95rem' }}>Provider Records</h3>
       <div className={styles.enrichTableWrap}>
         <table className={styles.enrichTable}>
           <thead>
@@ -1029,8 +1030,6 @@ export default function BackgroundTasksPage() {
         runningPluginIds={runningPluginIds}
         pluginFetchTasks={pluginFetchTasks}
       />
-
-      <RecordsSection />
 
       {/* ── Scan progress banner — shown while a scan is running ─────── */}
       <ScanProgressBanner progress={scanProgress} />
