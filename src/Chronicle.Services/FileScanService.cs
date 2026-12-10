@@ -2706,8 +2706,14 @@ namespace Chronicle.Services
                     var pattern = $"%{word}%";
                     nameQuery = nameQuery.Where(m => EF.Functions.Like(m.Name.ToLower(), pattern));
                 }
-                var nameCandidates = await nameQuery.OrderBy(m => m.Id).ToListAsync(ct);
-                existing = nameCandidates.FirstOrDefault(m =>
+                // Only the three columns the comparison reads: a candidate's MetadataJson (often tens of KB for a provider-enriched
+                // item) is not needed to decide a match, and reading it for every candidate made this one query take 90s per group
+                // on a large library (2026-12-09: a nightly scan ran 12+ hours and held every enrichment task paused). The one
+                // matched row is loaded in full below.
+                var nameCandidates = await nameQuery.OrderBy(m => m.Id)
+                    .Select(m => new { m.Id, m.Name, m.Year })
+                    .ToListAsync(ct);
+                var matchedName = nameCandidates.FirstOrDefault(m =>
                 {
                     // A year that flatly contradicts the file's own parsed year is never a real
                     // match -- root-caused live (2026-09-20): THIS tier never checked year at
@@ -2723,6 +2729,8 @@ namespace Chronicle.Services
                     var dbNameClean = StripTrailingYearSuffix(m.Name ?? "");
                     return groupVariants.Any(v => string.Equals(v, dbNameClean, StringComparison.OrdinalIgnoreCase));
                 });
+                if (matchedName is not null)
+                    existing = await _context.MediaItems.FirstOrDefaultAsync(m => m.Id == matchedName.Id, ct);
             }
 
             // Quaternary: resolve a merged-away name via MediaItemAlias. UpsertGroupItemAsync
