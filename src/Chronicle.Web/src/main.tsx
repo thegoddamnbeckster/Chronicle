@@ -6,6 +6,7 @@ import { AuthProvider } from './contexts/AuthContext'
 import { BackgroundActivityProvider } from './contexts/BackgroundActivityContext'
 import { ThemeProvider } from './contexts/ThemeContext'
 import { ThemeAccountSync } from './components/ThemeAccountSync'
+import { FormatAccountSync } from './components/FormatAccountSync'
 import App from './App'
 import './index.css'
 
@@ -25,6 +26,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
         {/* Needs both ThemeContext and AuthContext, which ThemeAccountSync itself can't
             reach directly since ThemeProvider sits above (outside) AuthProvider here. */}
         <ThemeAccountSync />
+        <FormatAccountSync />
         <BackgroundActivityProvider>
           <QueryClientProvider client={queryClient}>
             <BrowserRouter>

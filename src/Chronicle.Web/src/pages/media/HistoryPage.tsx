@@ -2,12 +2,10 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { getHistory } from '@/api/scrobble'
 import styles from './HistoryPage.module.css'
+import { formatDateTime } from '@/utils/displayFormats'
 
 function formatDate(iso: string): string {
-  return new Date(iso).toLocaleString(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  })
+  return formatDateTime(iso, { auto: { dateStyle: 'medium', timeStyle: 'short' } })
 }
 
 export default function HistoryPage() {

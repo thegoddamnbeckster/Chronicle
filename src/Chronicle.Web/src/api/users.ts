@@ -15,6 +15,10 @@ export interface UserPreferences {
   theme?: string
   /** Notification kinds this person has switched off. */
   mutedNotificationKinds?: string[]
+  /** How dates are written (see utils/displayFormats.ts); "auto" is the browser's own locale. */
+  dateFormat?: string
+  /** How times of day are written; "auto" is the browser's own locale. */
+  timeFormat?: string
 }
 
 export async function getMyPreferences(): Promise<UserPreferences> {

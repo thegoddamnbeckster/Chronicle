@@ -129,6 +129,21 @@ namespace Chronicle.Tests.Unit.Services
         }
 
         [Fact]
+        public async Task UpdatePreferencesAsync_DateAndTimeFormats_AreSavedSeparately_AndUnknownKeysIgnored()
+        {
+            var user = await _service.RegisterAsync("dana", "correct", null);
+
+            await _service.UpdatePreferencesAsync(user.Id, new UserPreferences { DateFormat = "ymd-dash" });
+            await _service.UpdatePreferencesAsync(user.Id, new UserPreferences { TimeFormat = "12h-pad-sec" });
+            // Neither a made-up key nor a key of the other setting may replace a saved value.
+            await _service.UpdatePreferencesAsync(user.Id, new UserPreferences { DateFormat = "12h", TimeFormat = "nonsense" });
+
+            var prefs = await _service.GetPreferencesAsync(user.Id);
+            prefs.DateFormat.Should().Be("ymd-dash");
+            prefs.TimeFormat.Should().Be("12h-pad-sec");
+        }
+
+        [Fact]
         public async Task UpdatePreferencesAsync_DefaultFoldsOpen_NullPatchDoesNotOverwrite()
         {
             // Arrange — set DefaultFoldsOpen to true

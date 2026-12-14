@@ -69,3 +69,15 @@ describe('PreferencesPage notifications', () => {
     expect(screen.queryByText('Choose what shows up under the bell.')).not.toBeInTheDocument()
   })
 })
+
+describe('PreferencesPage date and time', () => {
+  it('saves the date format and the time format separately', async () => {
+    render(<PreferencesPage />)
+
+    await userEvent.selectOptions(await screen.findByLabelText('Date format'), 'ymd-dash')
+    await waitFor(() => expect(users.updateMyPreferences).toHaveBeenCalledWith({ dateFormat: 'ymd-dash' }))
+
+    await userEvent.selectOptions(screen.getByLabelText('Time format'), '12h-pad-sec')
+    await waitFor(() => expect(users.updateMyPreferences).toHaveBeenCalledWith({ timeFormat: '12h-pad-sec' }))
+  })
+})

@@ -38,6 +38,7 @@ import {
 import { useAuth } from '@/hooks/useAuth'
 import { useTheme } from '@/contexts/ThemeContext'
 import styles from './PluginsPage.module.css'
+import { formatDate as formatDateValue } from '@/utils/displayFormats'
 
 // ── Plugin page types ──────────────────────────────────────────────────────────
 
@@ -535,9 +536,7 @@ export default function PluginsPage() {
   const anyBusy = busyIds.size > 0
 
   function formatDate(iso: string): string {
-    return new Date(iso).toLocaleDateString(undefined, {
-      year: 'numeric', month: 'short', day: 'numeric',
-    })
+    return formatDateValue(iso, { auto: { year: 'numeric', month: 'short', day: 'numeric' } })
   }
 
   return (

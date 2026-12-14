@@ -7,6 +7,7 @@ import { sourceUrlFor, type SourceUrlRule } from '@/utils/sourceUrl'
 import type { EnrichmentConflict, ExternalId, RefreshLog } from '@/types'
 import { IMAGE_KEYS, IMAGE_ARRAY_KEYS, toLabel, isImageUrl, extractImages, arrayItemToString, type ImageEntry } from '@/utils/imageExtractor'
 import styles from './PluginMetadataBox.module.css'
+import { formatDateTime } from '@/utils/displayFormats'
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -248,7 +249,7 @@ export function PluginMetadataBox({
           {log && (
             <p className={styles.timestamp}>
               {log.succeeded
-                ? `Last refreshed ${new Date(log.refreshedAt).toLocaleDateString()} ${new Date(log.refreshedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                ? `Last refreshed ${formatDateTime(log.refreshedAt)}`
                 : `Last refresh failed: ${log.errorMessage ?? 'unknown error'}`}
             </p>
           )}

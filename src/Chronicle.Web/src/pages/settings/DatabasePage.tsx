@@ -15,6 +15,7 @@ import {
   type DatabaseStatus,
 } from '@/api/database'
 import styles from './UsersPage.module.css'
+import { formatDateTime } from '@/utils/displayFormats'
 
 const KIND_LABEL: Record<string, string> = {
   scheduled: 'Nightly',
@@ -25,7 +26,7 @@ const KIND_LABEL: Record<string, string> = {
 
 function when(iso: string): string {
   const d = new Date(iso)
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString()
+  return Number.isNaN(d.getTime()) ? iso : formatDateTime(d)
 }
 
 function message(err: unknown, fallback: string): string {

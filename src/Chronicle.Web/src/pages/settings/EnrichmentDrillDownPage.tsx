@@ -12,6 +12,7 @@ import {
 import { refreshMediaForPlugin } from '@/api/media'
 import styles from './EnrichmentDrillDownPage.module.css'
 import { PosterImage } from '@/components/PosterImage'
+import { formatDateTime } from '@/utils/displayFormats'
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
@@ -35,7 +36,7 @@ function scoreClass(total: number): string {
 
 function fmtDate(iso: string | null): string {
   if (!iso) return 'Never'
-  return new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+  return formatDateTime(iso, { auto: { dateStyle: 'medium', timeStyle: 'short' } })
 }
 
 // ── Item card ─────────────────────────────────────────────────────────────────

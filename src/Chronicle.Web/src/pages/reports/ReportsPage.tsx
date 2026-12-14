@@ -27,6 +27,7 @@ import {
 import { getLibraryStats } from '@/api/stats'
 import { getDiagnostics } from '@/api/diagnostics'
 import styles from './ReportsPage.module.css'
+import { formatDateTime } from '@/utils/displayFormats'
 
 // Accent palette for pie/bar charts
 const PALETTE = ['#e94560', '#3498db', '#2ecc71', '#f39c12', '#9b59b6', '#1abc9c']
@@ -345,7 +346,7 @@ export default function ReportsPage() {
                         : undefined}
                     >
                       {h.isApproximateTimestamp && '~'}
-                      {new Date(h.timestamp).toLocaleString()}
+                      {formatDateTime(h.timestamp)}
                     </td>
                   </tr>
                 )

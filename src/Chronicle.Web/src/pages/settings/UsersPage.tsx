@@ -19,10 +19,11 @@ import { listUserSessions, endUserSessions, getRegistrationLocked, setRegistrati
 import { getMediaRights, setMediaRights } from '@/api/mediaRights'
 import { issueResetToken, type ResetTokenDto } from '@/api/users'
 import styles from './UsersPage.module.css'
+import { formatDate as formatDateValue, formatDateTime } from '@/utils/displayFormats'
 
 function formatDate(iso: string | null): string {
   if (!iso) return 'never'
-  return new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+  return formatDateValue(iso, { auto: { year: 'numeric', month: 'short', day: 'numeric' } })
 }
 
 /** Surfaces the API's own message (LAST_ADMIN, USERNAME_TAKEN, …) instead of a generic one. */
@@ -181,7 +182,7 @@ export default function UsersPage() {
         <div className={styles.card} role="dialog" aria-label="Reset code">
           <h2 className={styles.cardTitle}>Reset code for {issued.username}</h2>
           <p className={styles.hint}>
-            Give this to {issued.username}. It works once and expires {new Date(issued.expiresAt).toLocaleString()}. It will not be shown again.
+            Give this to {issued.username}. It works once and expires {formatDateTime(issued.expiresAt)}. It will not be shown again.
           </p>
           <p><code data-testid="reset-code">{issued.token}</code></p>
           <p className={styles.hint}>They enter it on the sign-in page under Forgot password -&gt; I have a reset code, or you can send them this link:</p>

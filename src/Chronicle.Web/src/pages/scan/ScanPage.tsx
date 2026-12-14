@@ -11,6 +11,7 @@ import type { ScanGroupResult, MediaTypeOption, ScanFolder } from '@/types'
 import PathInput from '@/components/PathInput'
 import ScanGroupCard, { groupToPayload, relatedFileCount } from './ScanGroupCard'
 import styles from './ScanPage.module.css'
+import { formatDate } from '@/utils/displayFormats'
 
 /** Media type id meaning "decide the type of each file from the file itself". */
 const AUTO_DETECT = 0
@@ -295,7 +296,7 @@ function SavedFoldersPanel({ open, onToggle, onScanNow, supportedTypes }: SavedF
                     <span className={styles.mediaTypeBadge}>{folder.mediaTypeName}</span>
                     <span className={styles.folderMeta}>
                       {folder.lastScannedAt
-                        ? `Last scanned ${new Date(folder.lastScannedAt).toLocaleDateString()}`
+                        ? `Last scanned ${formatDate(folder.lastScannedAt)}`
                         : 'Never scanned'}
                     </span>
                   </div>

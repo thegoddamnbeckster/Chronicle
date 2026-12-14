@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { getWatchdog, setWatchdogEnabled, type WatchdogStatus } from '@/api/watchdog'
 import styles from './UsersPage.module.css'
+import { formatDateTime } from '@/utils/displayFormats'
 
 const REFRESH_MS = 10_000
 
@@ -9,7 +10,7 @@ function message(err: unknown, fallback: string): string {
 }
 
 function when(utc: string | null): string {
-  return utc ? new Date(utc).toLocaleString() : 'never'
+  return utc ? formatDateTime(utc) : 'never'
 }
 
 /** Keeps Chronicle running without anyone managing it: a small background helper restarts it if it stops answering. */

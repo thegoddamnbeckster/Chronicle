@@ -133,6 +133,10 @@ namespace Chronicle.Services
                 current.MutedNotificationKinds = patch.MutedNotificationKinds
                     .Where(Chronicle.Core.Models.NotificationKinds.IsKnown).Distinct().ToArray();
 
+            // An unknown key is ignored, never stored: the web app could not draw it.
+            if (DisplayFormats.IsDateKey(patch.DateFormat)) current.DateFormat = patch.DateFormat;
+            if (DisplayFormats.IsTimeKey(patch.TimeFormat)) current.TimeFormat = patch.TimeFormat;
+
             user.PreferencesJson = JsonSerializer.Serialize(current);
             user.UpdatedAt = DateTime.UtcNow;
             await _context.SaveChangesAsync();

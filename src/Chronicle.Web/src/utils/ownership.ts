@@ -1,4 +1,5 @@
 import type { MediaOwnership } from '@/types'
+import { formatDate } from '@/utils/displayFormats'
 
 /** "4 min", "1 h 10 min", "56.4 hours": a game's playtime in the words people say it in. */
 export function formatPlaytime(minutes: number): string {
@@ -26,15 +27,15 @@ export function ownershipSummary(o: MediaOwnership): string {
   if (o.sourceId?.includes('#')) {
     // One copy of a title the user may hold several of (a record on vinyl, another on CD).
     const parts = [`${o.platform || 'copy'} copy`]
-    if (o.acquiredAt) parts.push(`added ${new Date(o.acquiredAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`)
-    if (o.notReportedSince) parts.push(`no longer in your ${name} collection since ${new Date(o.notReportedSince).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`)
+    if (o.acquiredAt) parts.push(`added ${formatDate(o.acquiredAt, { auto: { day: 'numeric', month: 'short', year: 'numeric' } })}`)
+    if (o.notReportedSince) parts.push(`no longer in your ${name} collection since ${formatDate(o.notReportedSince, { auto: { day: 'numeric', month: 'short', year: 'numeric' } })}`)
     return `${name}: ${parts.join(', ')}`
   }
   const parts: string[] = []
   if (o.playtimeMinutes == null) parts.push('owned')
   else if (o.playtimeMinutes < 1) parts.push('owned, never played')
   else parts.push(formatPlaytime(o.playtimeMinutes))
-  if (o.lastPlayedAt) parts.push(`last played ${new Date(o.lastPlayedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`)
+  if (o.lastPlayedAt) parts.push(`last played ${formatDate(o.lastPlayedAt, { auto: { day: 'numeric', month: 'short', year: 'numeric' } })}`)
   if (o.ownedViaSubscription) parts.push('through a subscription')
   return `${name}: ${parts.join(', ')}`
 }

@@ -17,6 +17,7 @@ import { getMediaTypes } from '@/api/media'
 import { activityLabel, statusLabel } from '@/utils/typeWording'
 import { ancestorBreadcrumb, buildWeeklyActivity, dedupeHistoryByMediaItem, getHistoryPage } from '@/api/reports'
 import styles from './DashboardPage.module.css'
+import { formatDateTime } from '@/utils/displayFormats'
 
 function StatCard({ label, value }: { label: string; value: string | number }) {
   return (
@@ -149,9 +150,7 @@ export default function DashboardPage() {
                         {statusLabel(e.status, mediaTypes.find(t => t.id === e.mediaItem.mediaTypeId)?.interactionVerb)}
                       </span>
                       <span className={styles.timestamp}>
-                        {new Date(e.updatedAt).toLocaleString(undefined, {
-                          dateStyle: 'short', timeStyle: 'short',
-                        })}
+                        {formatDateTime(e.updatedAt, { auto: { dateStyle: 'short', timeStyle: 'short' } })}
                         {percent != null && ` · ${Math.round(percent)}%`}
                       </span>
                     </div>
@@ -189,9 +188,7 @@ export default function DashboardPage() {
                         : undefined}
                     >
                       {h.isApproximateTimestamp && '~'}
-                      {new Date(h.timestamp).toLocaleString(undefined, {
-                        dateStyle: 'short', timeStyle: 'short',
-                      })}
+                      {formatDateTime(h.timestamp, { auto: { dateStyle: 'short', timeStyle: 'short' } })}
                       {h.progressPercent != null && ` · ${Math.round(h.progressPercent)}%`}
                     </span>
                     </div>

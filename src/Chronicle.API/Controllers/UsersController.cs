@@ -123,6 +123,8 @@ namespace Chronicle.API.Controllers
                 showAllCredits         = prefs.ShowAllCredits ?? false,
                 theme                  = prefs.Theme,
                 mutedNotificationKinds = prefs.MutedNotificationKinds ?? [],
+                dateFormat             = prefs.DateFormat ?? DisplayFormats.Auto,
+                timeFormat             = prefs.TimeFormat ?? DisplayFormats.Auto,
             }));
         }
 
@@ -140,6 +142,8 @@ namespace Chronicle.API.Controllers
                 ShowAllCredits        = req.ShowAllCredits,
                 Theme                 = req.Theme,
                 MutedNotificationKinds = req.MutedNotificationKinds,
+                DateFormat            = req.DateFormat,
+                TimeFormat            = req.TimeFormat,
             };
             await _userService.UpdatePreferencesAsync(userId, patch);
             var prefs = await _userService.GetPreferencesAsync(userId);
@@ -154,6 +158,8 @@ namespace Chronicle.API.Controllers
                 showAllCredits        = prefs.ShowAllCredits ?? false,
                 theme                 = prefs.Theme,
                 mutedNotificationKinds = prefs.MutedNotificationKinds ?? [],
+                dateFormat             = prefs.DateFormat ?? DisplayFormats.Auto,
+                timeFormat             = prefs.TimeFormat ?? DisplayFormats.Auto,
             }));
         }
 
@@ -403,6 +409,8 @@ namespace Chronicle.API.Controllers
         bool? ShowNowPlayingBanner = null,
         string? Theme = null,
         bool? ShowAllCredits = null,
-        string[]? MutedNotificationKinds = null
+        string[]? MutedNotificationKinds = null,
+        string? DateFormat = null,
+        string? TimeFormat = null
     );
 }

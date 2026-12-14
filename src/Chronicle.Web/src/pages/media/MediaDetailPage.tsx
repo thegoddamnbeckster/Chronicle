@@ -34,6 +34,7 @@ import { unmergeItem } from '@/api/duplicates'
 import { PersonCard } from '@/components/people/PersonCard'
 import RelatedFilesBox from '@/components/RelatedFilesBox'
 import MediaFilesList from '@/components/MediaFilesList'
+import { formatDate, formatDateTime } from '@/utils/displayFormats'
 
 const STATUS_OPTIONS: LibraryStatus[] = [
   'Unwatched', 'PlanToWatch', 'Watching', 'Completed', 'Dropped', 'OnHold', 'Rewatching',
@@ -979,7 +980,7 @@ export default function MediaDetailPage({ embeddedId }: { embeddedId?: number } 
                 <div key={merge.mergeId} className={styles.unmergePanelRow}>
                   <span className={styles.unmergePanelName}>{merge.loserName}</span>
                   <span className={styles.unmergePanelDate}>
-                    merged {new Date(merge.mergedAt).toLocaleDateString()}
+                    merged {formatDate(merge.mergedAt)}
                   </span>
                   <button
                     className={styles.unmergePanelBtn}
@@ -1613,7 +1614,7 @@ export default function MediaDetailPage({ embeddedId }: { embeddedId?: number } 
                   <div className={styles.tmdbRow}>
                     <span className={styles.tmdbLabel}>Imported</span>
                     <span className={styles.scannerPath}>
-                      {new Date(item.fileScannerMeta.importedAt).toLocaleString()}
+                      {formatDateTime(item.fileScannerMeta.importedAt)}
                     </span>
                   </div>
                 )}

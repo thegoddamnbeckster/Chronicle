@@ -4,6 +4,10 @@ import { useAuth } from '@/hooks/useAuth'
 import { useEffect } from 'react'
 import { getMyPreferences, updateMyPreferences } from '@/api/users'
 import { listNotificationKinds, type NotificationKindInfo } from '@/api/notifications'
+import {
+  DATE_FORMATS, TIME_FORMATS, formatDateAs, formatTimeAs, setDisplayFormats, useDisplayFormats,
+  type DateFormatKey, type TimeFormatKey,
+} from '@/utils/displayFormats'
 import styles from './PreferencesPage.module.css'
 
 // ── Page ──────────────────────────────────────────────────────────────────────
@@ -17,6 +21,19 @@ export default function PreferencesPage() {
   const [nowPlayingSaving, setNowPlayingSaving] = useState(false)
   const [allCreditsEnabled, setAllCreditsEnabled] = useState(user?.showAllCredits ?? false)
   const [allCreditsSaving, setAllCreditsSaving] = useState(false)
+
+  const formats = useDisplayFormats()
+  const [now] = useState(() => new Date())
+
+  async function handleFormatChange(change: { dateFormat?: DateFormatKey; timeFormat?: TimeFormatKey }) {
+    const before = formats
+    setDisplayFormats({ date: change.dateFormat, time: change.timeFormat })
+    try {
+      await updateMyPreferences(change)
+    } catch {
+      setDisplayFormats({ date: before.date, time: before.time }) // revert on error
+    }
+  }
 
   const [kinds, setKinds] = useState<NotificationKindInfo[]>([])
   const [muted, setMuted] = useState<string[]>([])
@@ -114,6 +131,53 @@ export default function PreferencesPage() {
               </button>
             )
           })}
+        </div>
+      </section>
+
+      <section className={styles.section}>
+        <h2 className={styles.sectionTitle}>Date and time</h2>
+        <p className={styles.sectionDesc}>How Chronicle writes dates and times of day. Each is its own setting.</p>
+
+        <div className={styles.settingRow}>
+          <div>
+            <label className={styles.settingLabel} htmlFor="pref-date-format">Date format</label>
+            <div className={styles.settingDesc}>
+              Now: {formatDateAs(now, formats.date)}
+            </div>
+          </div>
+          <select
+            id="pref-date-format"
+            className={styles.select}
+            value={formats.date}
+            onChange={e => void handleFormatChange({ dateFormat: e.target.value as DateFormatKey })}
+          >
+            {DATE_FORMATS.map(f => (
+              <option key={f.key} value={f.key}>
+                {f.key === 'auto' ? f.label : `${f.label}  (${formatDateAs(now, f.key)})`}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className={styles.settingRow}>
+          <div>
+            <label className={styles.settingLabel} htmlFor="pref-time-format">Time format</label>
+            <div className={styles.settingDesc}>
+              Now: {formatTimeAs(now, formats.time)}
+            </div>
+          </div>
+          <select
+            id="pref-time-format"
+            className={styles.select}
+            value={formats.time}
+            onChange={e => void handleFormatChange({ timeFormat: e.target.value as TimeFormatKey })}
+          >
+            {TIME_FORMATS.map(f => (
+              <option key={f.key} value={f.key}>
+                {f.key === 'auto' ? f.label : `${f.label}  (${formatTimeAs(now, f.key)})`}
+              </option>
+            ))}
+          </select>
         </div>
       </section>
 

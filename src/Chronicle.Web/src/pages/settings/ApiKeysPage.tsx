@@ -11,14 +11,11 @@ import {
 } from '@/api/apiTokens'
 import { copyText } from '@/utils/clipboard'
 import styles from './ApiKeysPage.module.css'
+import { formatDate as formatDateValue } from '@/utils/displayFormats'
 
 function formatDate(iso: string | null): string {
   if (!iso) return '—'
-  return new Date(iso).toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  })
+  return formatDateValue(iso, { auto: { year: 'numeric', month: 'short', day: 'numeric' } })
 }
 
 export default function ApiKeysPage() {

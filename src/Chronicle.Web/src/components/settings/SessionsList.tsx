@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { SessionInfo } from '@/types'
 import styles from '@/pages/settings/UsersPage.module.css'
+import { formatDateTime } from '@/utils/displayFormats'
 
 interface Props {
   /** Loads the sessions to show. */
@@ -31,7 +32,7 @@ function describeAgent(ua: string | null): string {
 
 function when(iso: string): string {
   const d = new Date(iso)
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString()
+  return Number.isNaN(d.getTime()) ? iso : formatDateTime(d)
 }
 
 export default function SessionsList({ load, onEnd, onEndAll, emptyText = 'No active sessions.' }: Props) {

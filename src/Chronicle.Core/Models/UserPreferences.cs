@@ -32,4 +32,10 @@ public class UserPreferences
 
     /// <summary>Notification kinds (see NotificationKinds) this person does not want. Null/empty = receive everything.</summary>
     public string[]? MutedNotificationKinds { get; set; }
+
+    /// <summary>How dates are written (a <see cref="DisplayFormats.DateKeys"/> key). Null or "auto" = the browser's own locale.</summary>
+    public string? DateFormat { get; set; }
+
+    /// <summary>How times of day are written (a <see cref="DisplayFormats.TimeKeys"/> key). Null or "auto" = the browser's own locale.</summary>
+    public string? TimeFormat { get; set; }
 }

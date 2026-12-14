@@ -22,6 +22,7 @@ import styles from './PersonDetailPage.module.css'
 // The backdrop look (image, scrim, light-on-dark colouring, boxed content) is the media page's own, reused so both sections match.
 import mediaStyles from '@/pages/media/MediaDetailPage.module.css'
 import { ArtTypeTag } from '@/components/ArtTypeTag'
+import { formatDate as formatDateValue } from '@/utils/displayFormats'
 
 function formatDate(iso: string | null | undefined): string | null {
   if (!iso) return null
@@ -31,7 +32,7 @@ function formatDate(iso: string | null | undefined): string | null {
   // midnight UTC, so formatting in the viewer's LOCAL timezone can roll it back a day for
   // anyone west of UTC (confirmed live: "1973-04-03T00:00:00Z" displayed as "April 2" for a
   // UTC-6 viewer). Pin the format to UTC so the calendar date shown always matches what's stored.
-  return d.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' })
+  return formatDateValue(d, { utc: true, auto: { year: 'numeric', month: 'long', day: 'numeric' } })
 }
 
 /** Person detail page -- reuses the generic GET /media/:id endpoint for the person's own

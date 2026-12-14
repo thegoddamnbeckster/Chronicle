@@ -27,16 +27,14 @@ import {
 } from '@/utils/cronBuilder'
 import { ApiError } from '@/api/client'
 import styles from './BackgroundTasksPage.module.css'
+import { formatDateTime } from '@/utils/displayFormats'
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
 /** Format a UTC ISO string as a local datetime string. */
 function fmtLocal(iso: string | null): string {
   if (!iso) return 'Never'
-  return new Date(iso).toLocaleString(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  })
+  return formatDateTime(iso, { auto: { dateStyle: 'medium', timeStyle: 'short' } })
 }
 
 /** Format a UTC ISO string as a relative string (e.g. "2 hours ago"). */
