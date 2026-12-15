@@ -123,8 +123,9 @@ namespace Chronicle.API.Controllers
                 showAllCredits         = prefs.ShowAllCredits ?? false,
                 theme                  = prefs.Theme,
                 mutedNotificationKinds = prefs.MutedNotificationKinds ?? [],
-                dateFormat             = prefs.DateFormat ?? DisplayFormats.Auto,
-                timeFormat             = prefs.TimeFormat ?? DisplayFormats.Auto,
+                // Null when never chosen (not "auto"), so a browser that holds a choice can tell and send it up.
+                dateFormat             = prefs.DateFormat,
+                timeFormat             = prefs.TimeFormat,
             }));
         }
 

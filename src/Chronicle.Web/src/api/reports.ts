@@ -4,6 +4,7 @@
  * Client-side helpers that derive charts from existing endpoints.
  */
 import client from './client'
+import { formatDate, getDisplayFormats } from '@/utils/displayFormats'
 import type { ApiResponse, HistoryItem, LibraryEntry, LibraryStatus, UserStats } from '@/types'
 
 /** Fetches up to `perPage` recent history items. */
@@ -27,24 +28,47 @@ export type { UserStats }
 
 // ── Client-side aggregation helpers ───────────────────────────────────────────
 
+/** The last `count` local calendar days, oldest first, each as a real local Date and its YYYY-MM-DD key. */
+function lastDays(count: number): { key: string; date: Date }[] {
+  const days: { key: string; date: Date }[] = []
+  for (let i = count - 1; i >= 0; i--) {
+    const d = new Date()
+    d.setHours(12, 0, 0, 0)
+    d.setDate(d.getDate() - i)
+    days.push({ key: d.toLocaleDateString('en-CA'), date: d }) // 'YYYY-MM-DD', local day
+  }
+  return days
+}
+
+/** Daily counts of history items over the last `count` local days, labelled by the person's date format. */
+function dailyActivity(
+  history: HistoryItem[],
+  count: number,
+  auto: Intl.DateTimeFormatOptions,
+  weekday: boolean,
+): Array<{ day: string; count: number }> {
+  const days = lastDays(count)
+  const counts = new Map(days.map(d => [d.key, 0]))
+  for (const h of history) {
+    const key = new Date(h.timestamp).toLocaleDateString('en-CA')
+    if (counts.has(key)) counts.set(key, counts.get(key)! + 1)
+  }
+  return days.map(({ key, date }) => {
+    // The label is drawn from the Date itself (local day), never re-parsed from the key: "2026-12-14" parses as
+    // UTC midnight, which is still the 13th west of Greenwich.
+    const text = formatDate(date, { auto })
+    const label = weekday && getDisplayFormats().date !== 'auto'
+      ? `${date.toLocaleDateString(undefined, { weekday: 'short' })} ${text}`
+      : text
+    return { day: label, count: counts.get(key) ?? 0 }
+  })
+}
+
 /** Builds a 7-day activity array from a list of history items. */
 export function buildWeeklyActivity(
   history: HistoryItem[],
 ): Array<{ day: string; count: number }> {
-  const days: Record<string, number> = {}
-  for (let i = 6; i >= 0; i--) {
-    const d = new Date()
-    d.setDate(d.getDate() - i)
-    days[d.toLocaleDateString('en-CA')] = 0 // 'YYYY-MM-DD'
-  }
-  for (const h of history) {
-    const key = new Date(h.timestamp).toLocaleDateString('en-CA')
-    if (key in days) days[key]++
-  }
-  return Object.entries(days).map(([day, count]) => ({
-    day: new Date(day).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }),
-    count,
-  }))
+  return dailyActivity(history, 7, { weekday: 'short', month: 'short', day: 'numeric' }, true)
 }
 
 /** Builds library status counts from a list of library entries. */
@@ -89,18 +113,5 @@ export function dedupeHistoryByMediaItem(history: HistoryItem[]): HistoryItem[] 
 export function buildMonthlyActivity(
   history: HistoryItem[],
 ): Array<{ day: string; count: number }> {
-  const days: Record<string, number> = {}
-  for (let i = 29; i >= 0; i--) {
-    const d = new Date()
-    d.setDate(d.getDate() - i)
-    days[d.toLocaleDateString('en-CA')] = 0
-  }
-  for (const h of history) {
-    const key = new Date(h.timestamp).toLocaleDateString('en-CA')
-    if (key in days) days[key]++
-  }
-  return Object.entries(days).map(([day, count]) => ({
-    day: new Date(day).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-    count,
-  }))
+  return dailyActivity(history, 30, { month: 'short', day: 'numeric' }, false)
 }

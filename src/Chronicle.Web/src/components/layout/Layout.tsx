@@ -12,6 +12,7 @@ import GlobalSearch from './GlobalSearch'
 import NowPlayingBanner from './NowPlayingBanner'
 import NotificationBell from './NotificationBell'
 import { useLiveUpdates } from '@/hooks/useLiveUpdates'
+import { useDisplayFormats } from '@/utils/displayFormats'
 import styles from './Layout.module.css'
 
 /** The app shell's own scrollable content region (the <main> below) -- exposed so a page
@@ -21,6 +22,9 @@ import styles from './Layout.module.css'
 export const MainScrollContext = createContext<RefObject<HTMLElement | null>>({ current: null })
 
 export default function Layout() {
+  // Pages draw dates through utils/displayFormats at render time. A change of layout (the account's saved choice
+  // arriving after first paint, or a pick on Preferences) must redraw the page that is already open.
+  const formats = useDisplayFormats()
   const { user, logout } = useAuth()
   const [version, setVersion] = useState<string | undefined>()
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
@@ -186,7 +190,7 @@ export default function Layout() {
         <main ref={mainRef} className={styles.content}>
           <NowPlayingBanner />
           <Suspense fallback={null}>
-            <Outlet />
+            <Outlet key={`${formats.date}|${formats.time}`} />
           </Suspense>
         </main>
       </MainScrollContext.Provider>

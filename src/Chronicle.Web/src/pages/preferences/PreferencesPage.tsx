@@ -25,13 +25,17 @@ export default function PreferencesPage() {
   const formats = useDisplayFormats()
   const [now] = useState(() => new Date())
 
+  const [formatSaveFailed, setFormatSaveFailed] = useState(false)
+
   async function handleFormatChange(change: { dateFormat?: DateFormatKey; timeFormat?: TimeFormatKey }) {
-    const before = formats
     setDisplayFormats({ date: change.dateFormat, time: change.timeFormat })
+    setFormatSaveFailed(false)
     try {
       await updateMyPreferences(change)
     } catch {
-      setDisplayFormats({ date: before.date, time: before.time }) // revert on error
+      // The choice stays in force in this browser (and is sent to the account at the next sign-in);
+      // snapping it back would look like the setting did not take.
+      setFormatSaveFailed(true)
     }
   }
 
@@ -137,6 +141,11 @@ export default function PreferencesPage() {
       <section className={styles.section}>
         <h2 className={styles.sectionTitle}>Date and time</h2>
         <p className={styles.sectionDesc}>How Chronicle writes dates and times of day. Each is its own setting.</p>
+        {formatSaveFailed && (
+          <p className={styles.sectionDesc} role="alert">
+            Could not save this to your account. It applies in this browser and will be sent again at your next sign-in.
+          </p>
+        )}
 
         <div className={styles.settingRow}>
           <div>
