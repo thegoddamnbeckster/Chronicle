@@ -5,7 +5,7 @@ import { useEffect } from 'react'
 import { getMyPreferences, updateMyPreferences } from '@/api/users'
 import { listNotificationKinds, type NotificationKindInfo } from '@/api/notifications'
 import {
-  DATE_FORMATS, TIME_FORMATS, formatDateAs, formatTimeAs, setDisplayFormats, useDisplayFormats,
+  DATE_FORMATS, TIME_FORMATS, formatDateAs, formatTimeAs, setDisplayFormats, useDisplayFormats, setFormatSaveFailed, useFormatSaveFailed,
   type DateFormatKey, type TimeFormatKey,
 } from '@/utils/displayFormats'
 import styles from './PreferencesPage.module.css'
@@ -25,7 +25,7 @@ export default function PreferencesPage() {
   const formats = useDisplayFormats()
   const [now] = useState(() => new Date())
 
-  const [formatSaveFailed, setFormatSaveFailed] = useState(false)
+  const formatSaveFailed = useFormatSaveFailed()
 
   async function handleFormatChange(change: { dateFormat?: DateFormatKey; timeFormat?: TimeFormatKey }) {
     setDisplayFormats({ date: change.dateFormat, time: change.timeFormat })

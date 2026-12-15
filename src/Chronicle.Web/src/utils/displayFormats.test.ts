@@ -74,3 +74,17 @@ describe('the saved choice', () => {
     expect(formatDate(null)).toBe('')
   })
 })
+
+describe('save-failed flag', () => {
+  it('is shared state, so a remounted page still sees it', async () => {
+    const { setFormatSaveFailed, useFormatSaveFailed } = await import('./displayFormats')
+    const { renderHook, act } = await import('@testing-library/react')
+    const first = renderHook(() => useFormatSaveFailed())
+    act(() => setFormatSaveFailed(true))
+    first.unmount()
+    const second = renderHook(() => useFormatSaveFailed())
+    expect(second.result.current).toBe(true)
+    act(() => setFormatSaveFailed(false))
+    expect(second.result.current).toBe(false)
+  })
+})

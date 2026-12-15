@@ -83,6 +83,26 @@ export function useDisplayFormats(): Choice {
   )
 }
 
+// ── Whether the last save reached the account ────────────────────────────────
+
+// Kept here, not in the Preferences page: a change of layout remounts the open page, which would discard the note.
+let saveFailed = false
+const saveListeners = new Set<() => void>()
+
+export function setFormatSaveFailed(value: boolean) {
+  if (saveFailed === value) return
+  saveFailed = value
+  saveListeners.forEach(l => l())
+}
+
+/** True while the most recent layout choice has not been accepted by the account. */
+export function useFormatSaveFailed(): boolean {
+  return useSyncExternalStore(
+    cb => { saveListeners.add(cb); return () => { saveListeners.delete(cb) } },
+    () => saveFailed,
+  )
+}
+
 // ── Drawing ───────────────────────────────────────────────────────────────────
 
 const two = (n: number) => String(n).padStart(2, '0')
