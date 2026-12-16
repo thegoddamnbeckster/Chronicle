@@ -358,6 +358,14 @@ return (
 
 const RECORD_STATES = ['Queued', 'Held', 'Failed', 'Gone', 'NotPermitted'] as const
 
+const RECORD_STATE_HELP: Record<(typeof RECORD_STATES)[number], string> = {
+  Queued: 'Waiting to be fetched from the source.',
+  Held: 'Fetched and stored. These are done; they are fetched again only when their refresh period passes.',
+  Failed: 'The last fetch failed (the source was unreachable or refused). Retry failed puts them back in the queue.',
+  Gone: 'The source no longer has this record. Chronicle keeps its stored copy.',
+  NotPermitted: 'The source would not allow this record to be fetched.',
+}
+
 /** What each plugin's record job holds: every pressing, label and list a plugin keeps whole, by state, with a way to put the failed ones back. */
 function RecordsSection() {
   const [summary, setSummary] = useState<RecordsSummary | null>(null)
@@ -383,14 +391,19 @@ function RecordsSection() {
 
   return (
     <div data-testid="records-section" style={{ marginTop: '1.25rem', paddingTop: '1rem', borderTop: '1px solid var(--border)' }}>
-      <h3 style={{ margin: '0 0 0.5rem', fontSize: '0.95rem' }}>Provider Records</h3>
+      <h3 style={{ margin: '0 0 0.25rem', fontSize: '0.95rem' }}>Provider Records</h3>
+      <p style={{ margin: '0 0 0.75rem', fontSize: '0.8rem', color: 'var(--text-muted)', lineHeight: 1.45 }}>
+        Some plugins keep whole records from their source (for example every release, label or list) so Chronicle can build titles from
+        them without asking again. Each record is fetched in the background, one at a time, and each row below counts them by state.
+        Hover a heading for what it means. Nothing is deleted when a source stops returning a record.
+      </p>
       <div className={styles.enrichTableWrap}>
         <table className={styles.enrichTable}>
           <thead>
             <tr>
               <th className={styles.enrichTh}>Plugin</th>
-              {RECORD_STATES.map(st => <th key={st} className={`${styles.enrichTh} ${styles.enrichThNum}`}>{st === 'NotPermitted' ? 'Not permitted' : st}</th>)}
-              <th className={styles.enrichTh}>Groups failed</th>
+              {RECORD_STATES.map(st => <th key={st} className={`${styles.enrichTh} ${styles.enrichThNum}`} title={RECORD_STATE_HELP[st]}>{st === 'NotPermitted' ? 'Not permitted' : st}</th>)}
+              <th className={styles.enrichTh} title="Sets of records that could not be combined into a title, with the reason on hover. Retry failed tries them again.">Groups failed</th>
               <th className={styles.enrichTh} />
             </tr>
           </thead>
