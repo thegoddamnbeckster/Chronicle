@@ -351,7 +351,10 @@ public class PluginService : IPluginService
         var credits     = await RemoveInChunksAsync(() => _db.MediaCredits.Where(c => c.Source == sourceKey), ct);
         var headshots   = await RemoveInChunksAsync(() => _db.PersonHeadshots.Where(h => h.Source == sourceKey), ct);
         var personCredits = await RemoveInChunksAsync(() => _db.PersonProviderCredits.Where(c => c.Source == sourceKey), ct);
-        // The record store: groups (their members go with them) and records (their versions go with them), in chunks.
+        // The record store: the stored content (versions) and group members first, named outright rather than left to a database
+        // cascade, then the groups and records themselves, all in chunks.
+        await RemoveInChunksAsync(() => _db.ProviderRecordVersions.Where(v => _db.ProviderRecords.Any(r => r.Id == v.RecordId && r.PluginId == pluginId)), ct);
+        await RemoveInChunksAsync(() => _db.ProviderRecordGroupMembers.Where(m => _db.ProviderRecordGroups.Any(g => g.Id == m.GroupId && g.PluginId == pluginId)), ct);
         var groups      = await RemoveInChunksAsync(() => _db.ProviderRecordGroups.Where(g => g.PluginId == pluginId), ct);
         var records     = await RemoveInChunksAsync(() => _db.ProviderRecords.Where(r => r.PluginId == pluginId), ct);
         // The account a plugin held for its owner, and who it was bound to, go with the plugin; the user's own library rows stay.
