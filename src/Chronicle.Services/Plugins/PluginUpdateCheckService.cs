@@ -44,7 +44,10 @@ public sealed class PluginUpdateCheckService : IScheduledTask
         // every installed plugin, rather than this task making its own separate release-API
         // call per plugin.
         var catalog = await _catalogService.GetCatalogAsync(ct);
-        var byPluginId = catalog.ToDictionary(e => e.PluginId, StringComparer.OrdinalIgnoreCase);
+        // A catalog may come from an administrator's own URL: a repeated id must not stop every plugin's check, so the first wins.
+        var byPluginId = catalog
+            .GroupBy(e => e.PluginId, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
         int checkedCount = 0, updatesFound = 0;
 

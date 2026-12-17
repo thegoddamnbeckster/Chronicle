@@ -237,8 +237,8 @@ public class MetadataResolutionService(
             item.PosterUrl = null;
         if (resolved.TryGetValue("overview", out var ov) && HasValue(ov) && AsText(ov) is { } overviewText)
             item.Overview = overviewText;
-        if (resolved.TryGetValue("runtimeMinutes", out var rt) && rt.ValueKind == JsonValueKind.Number)
-            item.RuntimeMinutes = rt.GetInt32();
+        if (resolved.TryGetValue("runtimeMinutes", out var rt) && AsWholeNumber(rt) is { } runtime)
+            item.RuntimeMinutes = runtime;
         if (resolved.TryGetValue("birthDate", out var bd) && HasValue(bd) && DateTime.TryParse(AsText(bd), out var bdVal) && ReleaseYear.IsPlausibleBirthDate(bdVal))
             item.BirthDate = bdVal;
         if (resolved.TryGetValue("deathDate", out var dd) && HasValue(dd) && DateTime.TryParse(AsText(dd), out var ddVal) && ReleaseYear.IsPlausibleDeathDate(ddVal))
@@ -562,6 +562,14 @@ public class MetadataResolutionService(
     }
 
     /// <summary>A value as text: a string as it is, a number as written. Null for anything else. A provider may send a date or a title as a bare number (a year), and GetString() would throw on it.</summary>
+    /// <summary>A number as a whole number: an integer as it is, a fraction (a runtime of 92.5 minutes) rounded. Null for anything else,
+    /// including a number too large for an int. GetInt32() throws on all of those.</summary>
+    internal static int? AsWholeNumber(JsonElement el) =>
+        el.ValueKind != JsonValueKind.Number ? null
+        : el.TryGetInt32(out var i) ? i
+        : el.TryGetDouble(out var d) && d >= int.MinValue && d <= int.MaxValue ? (int)Math.Round(d, MidpointRounding.AwayFromZero)
+        : null;
+
     internal static string? AsText(JsonElement el) => el.ValueKind switch
     {
         JsonValueKind.String => el.GetString(),

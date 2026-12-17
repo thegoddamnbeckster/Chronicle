@@ -81,6 +81,23 @@ public class MediaMetadataContributionTests : IClassFixture<ChronicleApiFactory>
         resp.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
+    [Theory]
+    [InlineData("_overrides")]   // the user's artwork pins: a contributor must not forge or wipe them
+    [InlineData("_anything")]    // every '_' key is Chronicle's own
+    public async Task Contribute_UnderscoreSourceKey_Returns400_AndLeavesPinsAlone(string source)
+    {
+        var client = await AdminClientAsync();
+        var id = await CreateMediaItemAsync(client, nameof(Contribute_UnderscoreSourceKey_Returns400_AndLeavesPinsAlone) + source);
+
+        var resp = await client.PostAsJsonAsync($"/api/v1/media/{id}/metadata/{source}",
+            new { metadata = new { poster_url = new { url = "https://example.com/forged.jpg" } } });
+
+        resp.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var item = JsonDocument.Parse(await (await client.GetAsync($"/api/v1/media/{id}")).Content.ReadAsStringAsync())
+            .RootElement.GetProperty("data");
+        item.GetRawText().Should().NotContain("forged.jpg");
+    }
+
     [Fact]
     public async Task Contribute_EmptyPayload_Returns400()
     {

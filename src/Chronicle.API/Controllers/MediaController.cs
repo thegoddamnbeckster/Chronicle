@@ -679,7 +679,8 @@ namespace Chronicle.API.Controllers
                 return NotFound(ApiResponse<object>.Fail("MEDIA_TYPE_NOT_FOUND", $"Media type {mediaTypeId} not found."));
 
             var typeName = mediaType.Name;
-            _overrideResetProgress.Start($"media type '{mediaType.DisplayName}'");
+            if (!_overrideResetProgress.TryStart($"media type '{mediaType.DisplayName}'"))
+                return Conflict(ApiResponse<object>.Fail("OVERRIDE_RESET_RUNNING", "An override reset is already in progress."));
 
             // Safe to run after this request completes — ClearOverridesForMediaTypeAsync
             // re-scopes its own DbContext internally per batch (same pattern already
@@ -718,7 +719,8 @@ namespace Chronicle.API.Controllers
             if (item is null)
                 return NotFound(ApiResponse<object>.Fail("MEDIA_NOT_FOUND", $"Media item {id} not found."));
 
-            _overrideResetProgress.Start($"\"{item.Name}\" and everything under it");
+            if (!_overrideResetProgress.TryStart($"\"{item.Name}\" and everything under it"))
+                return Conflict(ApiResponse<object>.Fail("OVERRIDE_RESET_RUNNING", "An override reset is already in progress."));
 
             // Same fire-and-forget shape as the media-type reset above: the service re-scopes
             // its own DbContext per batch, so it stays safe after this request has responded.
@@ -755,7 +757,8 @@ namespace Chronicle.API.Controllers
             if (_overrideResetProgress.GetSnapshot().IsRunning)
                 return Conflict(ApiResponse<object>.Fail("OVERRIDE_RESET_RUNNING", "An override reset is already in progress."));
 
-            _overrideResetProgress.Start("entire library");
+            if (!_overrideResetProgress.TryStart("entire library"))
+                return Conflict(ApiResponse<object>.Fail("OVERRIDE_RESET_RUNNING", "An override reset is already in progress."));
 
             _ = Task.Run(async () =>
             {
@@ -1335,9 +1338,13 @@ namespace Chronicle.API.Controllers
             el.TryGetProperty(key, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.String
                 ? v.GetString() : null;
 
+        // A fractional number (a runtime of 92.5) is rounded, and one too large for an int is ignored: GetInt32() throws on both,
+        // which made the whole item fail to load.
         private static int? TryGetInt(System.Text.Json.JsonElement el, string key) =>
-            el.TryGetProperty(key, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.Number
-                ? v.GetInt32() : null;
+            !el.TryGetProperty(key, out var v) || v.ValueKind != System.Text.Json.JsonValueKind.Number ? null
+            : v.TryGetInt32(out var i) ? i
+            : v.TryGetDouble(out var d) && d >= int.MinValue && d <= int.MaxValue ? (int)Math.Round(d, MidpointRounding.AwayFromZero)
+            : null;
 
         private static bool IsMovieLikeTypeName(string? name) => Chronicle.Services.MediaTypeRegistry.IsMovieLike(name);
 

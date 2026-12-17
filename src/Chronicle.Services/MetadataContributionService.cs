@@ -30,7 +30,9 @@ public class MetadataContributionService(
         FileIdentitySnapshot? file,
         CancellationToken ct = default)
     {
-        if (string.IsNullOrWhiteSpace(source) || ReservedSourceKeys.Contains(source))
+        // Every key starting with '_' is Chronicle's own (_resolved, _overrides - the user's artwork pins - and any added later):
+        // a contributor writing one could forge or wipe a pin that outranks every provider.
+        if (string.IsNullOrWhiteSpace(source) || source.StartsWith('_') || ReservedSourceKeys.Contains(source))
             return ContributionOutcome.Fail("RESERVED_SOURCE",
                 $"'{source}' is a reserved key and cannot be used as a contribution source.");
 

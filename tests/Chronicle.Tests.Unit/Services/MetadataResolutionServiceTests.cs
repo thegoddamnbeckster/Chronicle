@@ -169,6 +169,24 @@ public class MetadataResolutionServiceTests
     }
 
     [Fact]
+    public async Task ResolveAsync_FractionalRuntime_IsRounded_NotAThrow()
+    {
+        var item = BuildItem("movies", 0, """{"tmdb":{"runtimeMinutes":92.5}}""");
+
+        await ResolveWithConfig(item, "movies", 0, new() { ["runtime_minutes"] = ["tmdb"] });
+
+        item.RuntimeMinutes.Should().Be(93);
+    }
+
+    [Theory]
+    [InlineData("42", 42)]
+    [InlineData("42.4", 42)]
+    [InlineData("1e12", null)]
+    [InlineData("\"42\"", null)]
+    public void AsWholeNumber_VariousInputs(string rawJson, int? expected) =>
+        MetadataResolutionService.AsWholeNumber(JsonDocument.Parse(rawJson).RootElement).Should().Be(expected);
+
+    [Fact]
     public async Task ResolveAsync_TitleSentAsNumber_BecomesTheName_AndAnObjectOverviewIsIgnored()
     {
         var item = BuildItem("movies", 0, """{"tmdb":{"title":1917,"overview":{"text":"x"}}}""");

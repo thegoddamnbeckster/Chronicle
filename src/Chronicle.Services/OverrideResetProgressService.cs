@@ -16,6 +16,18 @@ public sealed class OverrideResetProgressService
     public void Start(string scope) =>
         _current = new OverrideResetSnapshot(true, false, scope, 0, 0, null);
 
+    /// <summary>Starts a job unless one is already running, as one atomic step: checking IsRunning and then calling Start let two
+    /// requests at the same moment both start. False when a job is already running.</summary>
+    public bool TryStart(string scope)
+    {
+        var seen = _current;
+        if (seen.IsRunning) return false;
+        var started = new OverrideResetSnapshot(true, false, scope, 0, 0, null);
+#pragma warning disable CS0420 // Interlocked gives the field full-fence semantics of its own
+        return ReferenceEquals(Interlocked.CompareExchange(ref _current, started, seen), seen);
+#pragma warning restore CS0420
+    }
+
     public void UpdateProgress(int processed, int cleared) =>
         _current = _current with { Processed = processed, Cleared = cleared };
 

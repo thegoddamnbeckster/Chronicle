@@ -645,10 +645,13 @@ public class PluginService : IPluginService
         // HierarchyLevels = N means levels 0..N-1 are supported. A plugin that declares
         // HierarchyLevels = 2 for music (Artist + Album) must not seed rows for level-2
         // tracks even though those items share the same media_type_id.
-        var typeNameToMaxLevel = supportedTypes.ToDictionary(
-            t => t.MediaTypeName,
-            t => t.HierarchyLevels - 1,  // max supported level (0-based)
-            StringComparer.OrdinalIgnoreCase);
+        // A type declared more than once (in any casing) counts once, at the deepest level declared for it.
+        var typeNameToMaxLevel = supportedTypes
+            .GroupBy(t => t.MediaTypeName, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(
+                g => g.Key,
+                g => g.Max(t => t.HierarchyLevels) - 1,  // max supported level (0-based)
+                StringComparer.OrdinalIgnoreCase);
 
         var typeNameList = typeNameToMaxLevel.Keys.ToList();
         var dbTypes = await _db.MediaTypes
