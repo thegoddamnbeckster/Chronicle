@@ -178,4 +178,35 @@ public sealed class AutoDetectPreviewTests : IDisposable
 
         result.Groups.Should().OnlyContain(g => g.MediaTypeId == null);
     }
+
+    [Fact]
+    public async Task AFolderThatCannotBeRead_IsSkippedAlone_TheOtherSubfoldersAreStillScanned()
+    {
+        if (!OperatingSystem.IsWindows()) return;   // the denial below uses Windows ACLs
+        Touch("Heat (1995)/Heat (1995).mkv");
+        var locked = Path.Combine(_dir, "System Volume Information");
+        Directory.CreateDirectory(locked);
+        Icacls(locked, "/deny", $"{Environment.UserName}:(OI)(CI)(RD)");
+        try
+        {
+            var (db, service) = await SetUpAsync();
+            await using var _ = db;
+
+            var result = await service.PreviewGroupedAsync(new ScanPreviewRequest(_dir, true, 2));
+
+            result.TotalFiles.Should().Be(1);   // the movie one folder down, not just the (empty) top folder
+        }
+        finally
+        {
+            Icacls(locked, "/remove:d", Environment.UserName);
+        }
+    }
+
+    private static void Icacls(params string[] args)
+    {
+        using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("icacls", args)
+            { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false })!;
+        p.WaitForExit();
+        p.ExitCode.Should().Be(0);
+    }
 }

@@ -341,7 +341,7 @@ namespace Chronicle.Tests.Integration
         }
 
         [Fact]
-        public async Task BridgeKey_MayOnlySearchCreateAndRefreshMedia()
+        public async Task BridgeKey_MayOnlySearchReadAndAddMedia()
         {
             var host = Host();
             var admin = await RegisterAsync(host, admin: true);
@@ -349,6 +349,9 @@ namespace Chronicle.Tests.Integration
             var bridge = ApiKey(host, raw);
 
             (await bridge.GetAsync("/api/v1/media/types")).StatusCode.Should().Be(HttpStatusCode.OK);
+            // A miss is added the add-by-hand way; a bare top-level item may not be created.
+            (await bridge.GetAsync("/api/v1/scan/search?query=Dune&mediaTypeHint=audiobooks")).StatusCode.Should().NotBe(HttpStatusCode.Forbidden).And.NotBe(HttpStatusCode.Unauthorized);
+            (await bridge.PostAsJsonAsync("/api/v1/media", new { mediaTypeId = 1, name = "x", hierarchyLevel = 0 })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
             (await bridge.GetAsync("/api/v1/scrobble/history")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
             (await bridge.DeleteAsync("/api/v1/media/1")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
             (await bridge.GetAsync("/api/v1/users")).StatusCode.Should().Be(HttpStatusCode.Forbidden);

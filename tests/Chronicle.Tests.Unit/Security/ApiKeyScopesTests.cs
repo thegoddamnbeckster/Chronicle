@@ -85,8 +85,8 @@ namespace Chronicle.Tests.Unit.Security
         [InlineData("GET", "/api/v1/media/types")]
         [InlineData("GET", "/api/v1/media/search")]
         [InlineData("GET", "/api/v1/media/123")]
-        [InlineData("POST", "/api/v1/media")]
-        [InlineData("POST", "/api/v1/media/123/refresh")]
+        [InlineData("GET", "/api/v1/scan/search")]
+        [InlineData("POST", "/api/v1/scan/add")]
         [InlineData("GET", "/api/v1/users/me")]
         public void Bridge_MayCallTheRoutesTheAbsBridgeUses(string method, string path)
         {
@@ -100,6 +100,8 @@ namespace Chronicle.Tests.Unit.Security
         [InlineData("POST", "/api/v1/scrobble")]
         [InlineData("GET", "/api/v1/users")]
         [InlineData("GET", "/api/v1/media/123/children")]
+        [InlineData("POST", "/api/v1/media")]                // a bare top-level book: the bridge adds through scan/add
+        [InlineData("POST", "/api/v1/scan/import")]
         public void Bridge_IsRefusedEverythingElse(string method, string path)
         {
             ApiKeyScopes.IsAllowed("bridge", method, path).Should().BeFalse();

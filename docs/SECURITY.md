@@ -160,7 +160,7 @@ settings listing and cannot be written through it.
 |---|---|---|
 | `full` | scripts that need everything their owner can do | anything the owner can, except manage keys, sessions and pairing (those need a login) |
 | `device` | Kodi boxes and the Audiobookshelf scrobbler | scrobble, the Kodi scraper, `users/me`, reading lists, rating via `library/{id}`, resetting watch progress |
-| `bridge` | the Audiobookshelf metadata bridge | search/read/create/refresh media items only |
+| `bridge` | the Audiobookshelf metadata bridge | search and read media items; ask the metadata providers and add a book the add-by-hand way (`scan/search`, `scan/add`) |
 
 A `device` or `bridge` key is never an administrator, even when its owner is, and a request outside
 its scope gets `403` and an `AUTH api-key scope denied` log line. Keys created before scopes

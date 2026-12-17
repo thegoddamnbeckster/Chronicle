@@ -256,11 +256,8 @@ namespace Chronicle.Services
         {
             foreach (var (source, extId) in externalIds)
             {
-                var match = await _context.MediaExternalIds
-                    .Include(x => x.MediaItem)
-                    .FirstOrDefaultAsync(x => x.Source == source.ToLowerInvariant() && x.ExternalId == extId, ct);
-                if (match?.MediaItem != null)
-                    return match.MediaItem;
+                if (await MediaItemMatcher.FindByIdOfSameKindAsync(_context, source, extId, mediaType, ct) is { } match)
+                    return match;
             }
 
             if (string.IsNullOrWhiteSpace(title))

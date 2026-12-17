@@ -29,6 +29,7 @@ public sealed class TaskSchedulerService : BackgroundService, ITaskSchedulerServ
     private readonly IReadOnlyList<IScheduledTask> _tasks;
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ConcurrentDictionary<string, bool> _running = new();
+    private readonly SemaphoreSlim _runningSetGate = new(1, 1);
     private readonly ILogger _log = Log.ForContext<TaskSchedulerService>();
     private readonly ITaskPriorityGate? _gate;
 
@@ -80,10 +81,17 @@ public sealed class TaskSchedulerService : BackgroundService, ITaskSchedulerServ
         if (!_running.TryAdd(taskId, true))
             return TriggerResult.AlreadyRunning;
 
-        // Look up the row — required for both run-result tracking and plugin routing
+        // Look up the row — required for both run-result tracking and plugin routing. A lookup that throws (a busy database)
+        // must release the claim above, or the task would read "already running" until Chronicle restarts.
         using var scope = _scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ChronicleDbContext>();
-        var taskRow = await db.BackgroundTasks.FindAsync([taskId], ct);
+        BackgroundTask? taskRow;
+        try { taskRow = await db.BackgroundTasks.FindAsync([taskId], ct); }
+        catch
+        {
+            _running.TryRemove(taskId, out _);
+            throw;
+        }
 
         if (taskRow is null)
         {
@@ -183,6 +191,9 @@ public sealed class TaskSchedulerService : BackgroundService, ITaskSchedulerServ
     /// database must not stop the task itself.</summary>
     internal async Task RecordRunningAsync(string taskId, bool running)
     {
+        // One writer at a time: the set is read, changed and written back, and two tasks starting or ending together each wrote
+        // back a set without the other's change, so a cut-off task was not resumed or a finished one was resumed.
+        await _runningSetGate.WaitAsync();
         try
         {
             using var scope = _scopeFactory.CreateScope();
@@ -199,6 +210,7 @@ public sealed class TaskSchedulerService : BackgroundService, ITaskSchedulerServ
         {
             _log.Warning(ex, "TaskScheduler: could not record that '{TaskId}' {State}", taskId, running ? "started" : "finished");
         }
+        finally { _runningSetGate.Release(); }
     }
 
     private static HashSet<string> ReadSet(string? json)

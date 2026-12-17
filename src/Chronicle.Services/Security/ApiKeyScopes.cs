@@ -48,8 +48,8 @@ namespace Chronicle.Services.Security
                 Get(@"/api/v1/media/types"),
                 Get(@"/api/v1/media/search"),
                 Get(@"/api/v1/media/\d+"),
-                Post(@"/api/v1/media"),
-                Post(@"/api/v1/media/\d+/refresh"),
+                Get(@"/api/v1/scan/search"),                          // a miss: ask the providers for the book
+                Post(@"/api/v1/scan/add"),                            // and add it the add-by-hand way, filed under its author
             ],
         };
 

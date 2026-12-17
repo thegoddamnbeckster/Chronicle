@@ -38,6 +38,29 @@ public static class MediaItemMatcher
     /// reintroduce the exact cross-type collision this exists to prevent (see
     /// FindByTitleYearAsync, which requires a real mediaTypeId for the same reason).
     /// </summary>
+    /// <summary>
+    /// The item holding <paramref name="source"/>/<paramref name="externalId"/> that is the same kind of thing as
+    /// <paramref name="mediaType"/>: a movie never matches a show, or a show a movie. Some providers send ids as bare numbers in a
+    /// numbering movies and shows share (TheTVDB's, Trakt's own), so one number can name a film and an unrelated series. Kinds
+    /// are compared by shape, not type, so a TV play still finds a show filed under Anime. With no media type named, any holder
+    /// matches, as before. Source is compared lowercased, as every writer stores it.
+    /// </summary>
+    public static async Task<MediaItem?> FindByIdOfSameKindAsync(
+        ChronicleDbContext db, string source, string externalId, string? mediaType, CancellationToken ct)
+    {
+        var normalizedSource = source.ToLowerInvariant();
+        var holders = (await db.MediaExternalIds
+            .Include(x => x.MediaItem!).ThenInclude(i => i.MediaType)
+            .Where(x => x.Source == normalizedSource && x.ExternalId == externalId)
+            .ToListAsync(ct))
+            .Where(x => x.MediaItem != null).Select(x => x.MediaItem!).ToList();
+        if (string.IsNullOrWhiteSpace(mediaType)) return holders.FirstOrDefault();
+
+        var episodic = MediaTypeRegistry.HasImportShape(NormalizeMediaTypeName(mediaType), ImportShapes.Episodic);
+        return holders.FirstOrDefault(i => i.MediaType is null
+            || MediaTypeRegistry.HasImportShape(i.MediaType.Name, ImportShapes.Episodic) == episodic);
+    }
+
     public static async Task<int?> TryResolveMediaTypeIdForMatchAsync(
         ChronicleDbContext db, string? mediaType, CancellationToken ct)
     {

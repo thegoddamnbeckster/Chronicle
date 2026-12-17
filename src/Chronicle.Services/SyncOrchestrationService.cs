@@ -104,6 +104,9 @@ public class SyncOrchestrationService : ISyncOrchestrationService
         _log.LogInformation("Starting {Mode} sync for {PluginId} (since={Since})",
             fullSync ? "full" : "delta", pluginId, since);
 
+        // Recorded before asking, not after: whatever is watched while this sync runs is newer than this moment, so the next delta
+        // sync still asks for it. Stamping the finish time skipped it for good.
+        var syncStartedAt = DateTimeOffset.UtcNow;
         var historyTask   = provider.GetWatchHistoryAsync(since, ct);
         var ratingsTask   = provider.GetRatingsAsync(ct);
         var watchlistTask = provider.GetWatchlistAsync(ct);
@@ -224,9 +227,9 @@ public class SyncOrchestrationService : ISyncOrchestrationService
         // Persist last-synced timestamp
         var setting = await db.AppSettings.FindAsync([syncKey], ct);
         if (setting is null)
-            db.AppSettings.Add(new AppSetting { Key = syncKey, Value = DateTimeOffset.UtcNow.ToString("O") });
+            db.AppSettings.Add(new AppSetting { Key = syncKey, Value = syncStartedAt.ToString("O") });
         else
-            setting.Value = DateTimeOffset.UtcNow.ToString("O");
+            setting.Value = syncStartedAt.ToString("O");
         await db.SaveChangesAsync(ct);
 
         // A show that has no seasons yet (added by hand, or whose first pull found nothing) gets its full history here:
@@ -441,10 +444,7 @@ public class SyncOrchestrationService : ISyncOrchestrationService
         // 2. AdditionalIds match
         foreach (var (source, extId) in evt.AdditionalIds)
         {
-            var byAdditional = await db.MediaExternalIds
-                .Where(e => e.Source == source && e.ExternalId == extId)
-                .Select(e => e.MediaItemId)
-                .FirstOrDefaultAsync(ct);
+            var byAdditional = (await MediaItemMatcher.FindByIdOfSameKindAsync(db, source, extId, evt.MediaType, ct))?.Id ?? 0;
             if (byAdditional != 0)
             {
                 // Graft the syncing plugin's own ExternalId so Stage 1 finds this item on the next sync.
@@ -486,10 +486,7 @@ public class SyncOrchestrationService : ISyncOrchestrationService
         {
             foreach (var (source, extId) in stageMeta.AdditionalIds)
             {
-                var byMeta = await db.MediaExternalIds
-                    .Where(e => e.Source == source && e.ExternalId == extId)
-                    .Select(e => e.MediaItemId)
-                    .FirstOrDefaultAsync(ct);
+                var byMeta = (await MediaItemMatcher.FindByIdOfSameKindAsync(db, source, extId, evt.MediaType, ct))?.Id ?? 0;
                 if (byMeta != 0)
                 {
                     var found = await db.MediaItems.FindAsync([byMeta], ct)

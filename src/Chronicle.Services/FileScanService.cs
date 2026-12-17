@@ -1980,8 +1980,11 @@ namespace Chronicle.Services
             var dirsToScan = new List<string> { request.Path };
             if (request.Recursive)
             {
-                try { dirsToScan.AddRange(Directory.GetDirectories(request.Path, "*", SearchOption.AllDirectories)); }
-                catch { /* fall through with root only */ }
+                // A folder that cannot be read is skipped on its own. Listing with SearchOption.AllDirectories threw on the first
+                // one (System Volume Information at any drive root), and the catch then scanned the top folder alone, silently.
+                var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = 0 };
+                try { dirsToScan.AddRange(Directory.EnumerateDirectories(request.Path, "*", options)); }
+                catch (Exception ex) { _log.Warning(ex, "Could not list the folders under {Path}; scanning it alone", request.Path); }
             }
 
             _progress.Start(dirsToScan.Count);

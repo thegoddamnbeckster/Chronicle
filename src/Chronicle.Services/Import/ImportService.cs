@@ -249,13 +249,8 @@ public class ImportService : IImportService
         // that only differed in case, creating an avoidable duplicate stub.
         foreach (var (source, extId) in allIds)
         {
-            var normalizedSource = source.ToLowerInvariant();
-            var match = await _db.MediaExternalIds
-                .Include(x => x.MediaItem)
-                .FirstOrDefaultAsync(x => x.Source == normalizedSource && x.ExternalId == extId, ct);
-
-            if (match?.MediaItem != null)
-                return match.MediaItem;
+            if (await MediaItemMatcher.FindByIdOfSameKindAsync(_db, source, extId, mediaType, ct) is { } match)
+                return match;
         }
 
         // Only attempts a title+year match when a media type can be confidently resolved --

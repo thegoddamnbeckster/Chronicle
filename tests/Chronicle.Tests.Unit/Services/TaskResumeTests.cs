@@ -34,6 +34,25 @@ public class TaskResumeTests
         Assert.Equal(expected, TaskSchedulerService.IsResumable(taskId, plugin));
 
     [Fact]
+    public async Task ManyTasksStartingAtOnce_AreAllListed_NoneLostToAnotherWrite()
+    {
+        // Each scope gets its own context on one shared database, as in the app.
+        var name = Guid.NewGuid().ToString();
+        var services = new ServiceCollection()
+            .AddDbContext<ChronicleDbContext>(o => o.UseInMemoryDatabase(name))
+            .BuildServiceProvider();
+        var svc = new TaskSchedulerService([], services.GetRequiredService<IServiceScopeFactory>());
+        var ids = Enumerable.Range(0, 20).Select(i => $"plugin{i}:fetch-missing-metadata").ToList();
+
+        await Task.WhenAll(ids.Select(id => Task.Run(() => svc.RecordRunningAsync(id, running: true))));
+
+        using var scope = services.CreateScope();
+        var row = await scope.ServiceProvider.GetRequiredService<ChronicleDbContext>().AppSettings
+            .SingleAsync(a => a.Key == TaskSchedulerService.RunningTasksSettingKey);
+        foreach (var id in ids) Assert.Contains(id, row.Value);
+    }
+
+    [Fact]
     public async Task ATaskIsListedWhileItRuns_AndNotAfterItFinishes()
     {
         var (db, svc) = Build(("chronicle.plugin.theaudiodb:fetch-missing-metadata", "chronicle.plugin.theaudiodb", true));
