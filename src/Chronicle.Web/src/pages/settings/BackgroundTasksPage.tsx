@@ -359,10 +359,10 @@ return (
 const RECORD_STATES = ['Queued', 'Held', 'Failed', 'Gone', 'NotPermitted'] as const
 
 const RECORD_STATE_HELP: Record<(typeof RECORD_STATES)[number], string> = {
-  Queued: 'Waiting to be fetched from the source.',
-  Held: 'Fetched and stored. These are done; they are fetched again only when their refresh period passes.',
+  Queued: 'Not cached yet; waiting to be fetched from the source.',
+  Held: 'Cached. Fetched and stored; fetched again only when its refresh period passes.',
   Failed: 'The last fetch failed (the source was unreachable or refused). Retry failed puts them back in the queue.',
-  Gone: 'The source no longer has this record. Chronicle keeps its stored copy.',
+  Gone: 'The source no longer has this record. The cached copy is kept.',
   NotPermitted: 'The source would not allow this record to be fetched.',
 }
 
@@ -391,11 +391,11 @@ function RecordsSection() {
 
   return (
     <div data-testid="records-section" style={{ marginTop: '1.25rem', paddingTop: '1rem', borderTop: '1px solid var(--border)' }}>
-      <h3 style={{ margin: '0 0 0.25rem', fontSize: '0.95rem' }}>Provider Records</h3>
+      <h3 style={{ margin: '0 0 0.25rem', fontSize: '0.95rem' }}>Provider Records (cache)</h3>
       <p style={{ margin: '0 0 0.75rem', fontSize: '0.8rem', color: 'var(--text-muted)', lineHeight: 1.45 }}>
-        Some plugins keep whole records from their source (for example every release, label or list) so Chronicle can build titles from
-        them without asking again. Each record is fetched in the background, one at a time, and each row below counts them by state.
-        Hover a heading for what it means. Nothing is deleted when a source stops returning a record.
+        A cache of the records some plugins fetch from their source (for example every release, label or list), so Chronicle can build
+        titles from them without asking the source again. Records are fetched in the background, one at a time; each row counts one
+        plugin's cache by state. Hover a heading for what it means. Nothing is removed when a source stops returning a record.
       </p>
       <div className={styles.enrichTableWrap}>
         <table className={styles.enrichTable}>
