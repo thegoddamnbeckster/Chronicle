@@ -3195,7 +3195,7 @@ public class MetadataEnrichmentService(
             await db.SaveChangesAsync(ct);
             logger.LogInformation(
                 "EnrichPendingAsync: cleared the {Source} match ({Ids}) from collection-level item {ItemId} \"{Name}\" -- {Source} has no collections, so it was a single title the name matched",
-                source, string.Join(", ", staleIds.Select(e => e.ExternalId)), item.Id, item.Name);
+                source, string.Join(", ", staleIds.Select(e => e.ExternalId)), item.Id, item.Name, source);
         }
     }
 

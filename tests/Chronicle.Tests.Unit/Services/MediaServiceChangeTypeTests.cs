@@ -101,6 +101,45 @@ public class MediaServiceChangeTypeTests
     }
 
     [Fact]
+    public async Task ChangeTypeAsync_KeepsArtworkPinsAndFileScannerData_DropsProviderData()
+    {
+        await using var db = MakeDb(nameof(ChangeTypeAsync_KeepsArtworkPinsAndFileScannerData_DropsProviderData));
+        var (movies, fanedits) = await SeedTypesAsync(db);
+        var item = new MediaItem
+        {
+            MediaTypeId = movies.Id, Name = "Test", HierarchyLevel = 0,
+            MetadataJson = """{"chronicle.plugin.tmdb":{"title":"Test"},"fileScanner":{"filePaths":["a.mkv"]},"_overrides":{"poster_url":{"url":"https://img/p.jpg"}},"_resolved":{"title":"Test"}}""",
+        };
+        db.MediaItems.Add(item);
+        await db.SaveChangesAsync();
+
+        await MakeService(db).ChangeTypeAsync(item.Id, fanedits.Id);
+
+        var root = System.Text.Json.Nodes.JsonNode.Parse((await db.MediaItems.FindAsync(item.Id))!.MetadataJson!)!.AsObject();
+        root.Select(p => p.Key).Should().BeEquivalentTo("fileScanner", "_overrides");
+        root["_overrides"]!["poster_url"]!["url"]!.GetValue<string>().Should().Be("https://img/p.jpg");
+    }
+
+    [Fact]
+    public async Task ChangeTypeAsync_KeepsArtworkPins_WhenThereIsNoFileScannerData()
+    {
+        await using var db = MakeDb(nameof(ChangeTypeAsync_KeepsArtworkPins_WhenThereIsNoFileScannerData));
+        var (movies, fanedits) = await SeedTypesAsync(db);
+        var item = new MediaItem
+        {
+            MediaTypeId = movies.Id, Name = "Test", HierarchyLevel = 0,
+            MetadataJson = """{"chronicle.plugin.tmdb":{},"_overrides":{"backdrop_url":{"url":"https://img/b.jpg"}}}""",
+        };
+        db.MediaItems.Add(item);
+        await db.SaveChangesAsync();
+
+        await MakeService(db).ChangeTypeAsync(item.Id, fanedits.Id);
+
+        (await db.MediaItems.FindAsync(item.Id))!.MetadataJson.Should()
+            .Be("""{"_overrides":{"backdrop_url":{"url":"https://img/b.jpg"}}}""");
+    }
+
+    [Fact]
     public async Task ChangeTypeAsync_SeedsPendingEnrichmentRows_ForSupportingPlugins()
     {
         await using var db = MakeDb(nameof(ChangeTypeAsync_SeedsPendingEnrichmentRows_ForSupportingPlugins));

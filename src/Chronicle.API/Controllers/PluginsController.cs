@@ -961,7 +961,16 @@ public class PluginsController : ControllerBase
         await _pluginService.UnloadFromRegistryAsync(pluginId);
 
         var (dllPath, error) = await DownloadAndExtractCatalogAssetAsync(entry, ct);
-        if (error is not null) return error;
+        if (error is not null)
+        {
+            // The plugin was unloaded above; a failed download must not leave it switched off until the next restart.
+            try { await _pluginService.ReloadPluginAsync(pluginId, CancellationToken.None); }
+            catch (Exception reloadEx)
+            {
+                _logger.LogError(reloadEx, "Failed to reload plugin {PluginId} after a failed update download", pluginId);
+            }
+            return error;
+        }
 
         try
         {
@@ -1084,10 +1093,19 @@ public class PluginsController : ControllerBase
             if (resp.Content.Headers.ContentLength > CatalogEntryGuard.MaxArchiveBytes)
                 return (null, StatusCode(502, ApiResponse<object>.Fail("DOWNLOAD_TOO_LARGE",
                     "The plugin archive is larger than Chronicle will download.")));
-            zipBytes = await resp.Content.ReadAsByteArrayAsync(ct);
-            if (zipBytes.LongLength > CatalogEntryGuard.MaxArchiveBytes)
-                return (null, StatusCode(502, ApiResponse<object>.Fail("DOWNLOAD_TOO_LARGE",
-                    "The plugin archive is larger than Chronicle will download.")));
+            // Read with a running cap: a response without Content-Length must not be buffered whole before the size is checked.
+            await using var body = await resp.Content.ReadAsStreamAsync(ct);
+            using var buffer = new MemoryStream();
+            var chunk = new byte[81920];
+            int read;
+            while ((read = await body.ReadAsync(chunk, ct)) > 0)
+            {
+                if (buffer.Length + read > CatalogEntryGuard.MaxArchiveBytes)
+                    return (null, StatusCode(502, ApiResponse<object>.Fail("DOWNLOAD_TOO_LARGE",
+                        "The plugin archive is larger than Chronicle will download.")));
+                buffer.Write(chunk, 0, read);
+            }
+            zipBytes = buffer.ToArray();
         }
         catch (OperationCanceledException) { return (null, StatusCode(504)); }
         catch (HttpRequestException)
@@ -1100,23 +1118,44 @@ public class PluginsController : ControllerBase
         var pluginDir = Path.Combine(_environment.ContentRootPath, "plugins", entry.PluginId);
         Directory.CreateDirectory(pluginDir);
 
-        using (var zipStream = new MemoryStream(zipBytes))
-        using (var archive = new ZipArchive(zipStream, ZipArchiveMode.Read))
+        // The DLL is located from the archive itself, not by searching the folder: extraction overwrites in place, so a
+        // copy left by an earlier release at a different depth would otherwise be found and loaded instead of the new one.
+        string? dllEntryPath;
+        try
         {
+            using var zipStream = new MemoryStream(zipBytes);
+            using var archive = new ZipArchive(zipStream, ZipArchiveMode.Read);
+
             // The download limit is on the compressed size; a tiny archive can unpack to gigabytes (a zip bomb).
             if (CatalogEntryGuard.ArchiveTooLarge(archive.Entries.Select(e => e.Length)))
                 return (null, StatusCode(502, ApiResponse<object>.Fail("ARCHIVE_TOO_LARGE",
                     "The plugin archive unpacks to more than Chronicle will extract.")));
+
+            dllEntryPath = archive.Entries
+                .Where(e => string.Equals(e.Name, entry.DllName, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(e => e.FullName.Count(c => c is '/' or '\\'))   // the shallowest copy, as the old search preferred
+                .Select(e => e.FullName)
+                .FirstOrDefault();
+
             archive.ExtractToDirectory(pluginDir, overwriteFiles: true);
         }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(ex, "Could not extract the catalog archive for {PluginId}", entry.PluginId);
+            return (null, StatusCode(502, ApiResponse<object>.Fail("EXTRACT_FAILED",
+                $"The plugin archive could not be extracted: {ex.Message}")));
+        }
 
-        // Locate the DLL (search recursively in case the ZIP has a root folder)
-        var dllMatches = Directory.GetFiles(pluginDir, entry.DllName, SearchOption.AllDirectories);
-        if (dllMatches.Length == 0)
+        if (dllEntryPath is null)
+            return (null, StatusCode(502, ApiResponse<object>.Fail("DLL_NOT_FOUND",
+                $"'{entry.DllName}' was not found in the archive.")));
+
+        var dllPath = Path.GetFullPath(Path.Combine(pluginDir, dllEntryPath));
+        if (!System.IO.File.Exists(dllPath))
             return (null, StatusCode(502, ApiResponse<object>.Fail("DLL_NOT_FOUND",
                 $"'{entry.DllName}' was not found after extracting the archive.")));
 
-        return (dllMatches[0], null);
+        return (dllPath, null);
     }
 
     private PluginDto ToDto(Chronicle.Core.Models.Plugin p)

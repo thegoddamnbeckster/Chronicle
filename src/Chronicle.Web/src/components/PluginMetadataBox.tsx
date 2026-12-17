@@ -203,7 +203,7 @@ export function PluginMetadataBox({
               ? (url) => {
                   const localIdx = imageEntries.findIndex(img => img.url === url)
                   if (localIdx >= 0) onImageClick(imageStartIndex + localIdx)
-                  else window.open(url, '_blank')
+                  else window.open(url, '_blank', 'noopener,noreferrer')
                 }
               : undefined
             }

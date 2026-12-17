@@ -291,8 +291,9 @@ namespace Chronicle.Services
             {
                 i.MediaTypeId  = targetMediaTypeId;
                 // Preserve the fileScanner section — it describes the physical file on disk,
-                // not the content type, so it should survive a type change.
-                i.MetadataJson = PreserveFileScannerJson(i.MetadataJson);
+                // not the content type, so it should survive a type change — and the user's
+                // artwork pins (_overrides), which stay until the user clears them.
+                i.MetadataJson = PreserveTypeIndependentJson(i.MetadataJson);
                 i.UpdatedAt    = DateTime.UtcNow;
             }
 
@@ -334,30 +335,30 @@ namespace Chronicle.Services
             await _context.SaveChangesAsync(ct);
         }
 
+        /// <summary>Top-level MetadataJson keys that do not depend on the media type and survive a type change.</summary>
+        private static readonly string[] TypeIndependentKeys = ["fileScanner", "_overrides"];
+
         /// <summary>
         /// Strips all plugin metadata from a MetadataJson blob while keeping the
-        /// <c>fileScanner</c> section intact. The file scanner entry describes the
-        /// physical file on disk and is independent of media type.
-        /// Returns <c>null</c> if there is no file scanner data to preserve.
+        /// <c>fileScanner</c> section (the physical file on disk) and the user's
+        /// <c>_overrides</c> artwork pins intact — neither depends on the media type.
+        /// Returns <c>null</c> if there is nothing to preserve.
         /// </summary>
-        private static string? PreserveFileScannerJson(string? metadataJson)
+        private static string? PreserveTypeIndependentJson(string? metadataJson)
         {
             if (string.IsNullOrWhiteSpace(metadataJson))
                 return null;
 
             try
             {
-                var root = JsonNode.Parse(metadataJson)?.AsObject();
-                if (root is null) return null;
+                if (JsonNode.Parse(metadataJson) is not JsonObject root) return null;
 
-                if (!root.ContainsKey("fileScanner"))
-                    return null;
+                var preserved = new JsonObject();
+                foreach (var key in TypeIndependentKeys)
+                    if (root[key] is { } node)
+                        preserved[key] = node.DeepClone();
 
-                var preserved = new JsonObject
-                {
-                    ["fileScanner"] = root["fileScanner"]?.DeepClone()
-                };
-                return preserved.ToJsonString();
+                return preserved.Count == 0 ? null : preserved.ToJsonString();
             }
             catch (JsonException)
             {

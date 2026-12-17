@@ -207,9 +207,9 @@ public class MetadataResolutionService(
         // dropping the death date is far safer than publishing an impossible record.
         var droppedInconsistentDeathDate = false;
         if (resolved.TryGetValue("birthDate", out var birthCheck) && HasValue(birthCheck) &&
-            DateTime.TryParse(birthCheck.GetString(), out var birthCheckVal) &&
+            DateTime.TryParse(AsText(birthCheck), out var birthCheckVal) &&
             resolved.TryGetValue("deathDate", out var deathCheck) && HasValue(deathCheck) &&
-            DateTime.TryParse(deathCheck.GetString(), out var deathCheckVal) &&
+            DateTime.TryParse(AsText(deathCheck), out var deathCheckVal) &&
             deathCheckVal < birthCheckVal)
         {
             logger.LogWarning(
@@ -235,13 +235,13 @@ public class MetadataResolutionService(
             // behavior alone avoids changing anything for movies/shows without the same
             // verification this got.
             item.PosterUrl = null;
-        if (resolved.TryGetValue("overview", out var ov) && HasValue(ov))
-            item.Overview = ov.GetString();
+        if (resolved.TryGetValue("overview", out var ov) && HasValue(ov) && AsText(ov) is { } overviewText)
+            item.Overview = overviewText;
         if (resolved.TryGetValue("runtimeMinutes", out var rt) && rt.ValueKind == JsonValueKind.Number)
             item.RuntimeMinutes = rt.GetInt32();
-        if (resolved.TryGetValue("birthDate", out var bd) && HasValue(bd) && DateTime.TryParse(bd.GetString(), out var bdVal) && ReleaseYear.IsPlausibleBirthDate(bdVal))
+        if (resolved.TryGetValue("birthDate", out var bd) && HasValue(bd) && DateTime.TryParse(AsText(bd), out var bdVal) && ReleaseYear.IsPlausibleBirthDate(bdVal))
             item.BirthDate = bdVal;
-        if (resolved.TryGetValue("deathDate", out var dd) && HasValue(dd) && DateTime.TryParse(dd.GetString(), out var ddVal) && ReleaseYear.IsPlausibleDeathDate(ddVal))
+        if (resolved.TryGetValue("deathDate", out var dd) && HasValue(dd) && DateTime.TryParse(AsText(dd), out var ddVal) && ReleaseYear.IsPlausibleDeathDate(ddVal))
             item.DeathDate = ddVal;
         else if (droppedInconsistentDeathDate)
             // Same "must actually clear, not just skip" reasoning as posterUrl's own
@@ -269,9 +269,8 @@ public class MetadataResolutionService(
         var isCollectionMember = MediaTypeRegistry.CanGroupIntoCollections(mediaTypeName) && item.HierarchyLevel == 1;
         if (item.HierarchyLevel == 0 || isEpisode || isCollectionMember)
         {
-            if (resolved.TryGetValue("title", out var title) && HasValue(title))
+            if (resolved.TryGetValue("title", out var title) && AsText(title) is { } newName && !string.IsNullOrWhiteSpace(newName))
             {
-                var newName = title.GetString()!;
                 await KeepFormerNameAsync(item, newName, db, ct);
                 item.Name = newName;
             }
@@ -561,6 +560,14 @@ public class MetadataResolutionService(
         var path = end >= 0 ? url[..end] : url;
         return path.EndsWith(".svg", StringComparison.OrdinalIgnoreCase);
     }
+
+    /// <summary>A value as text: a string as it is, a number as written. Null for anything else. A provider may send a date or a title as a bare number (a year), and GetString() would throw on it.</summary>
+    internal static string? AsText(JsonElement el) => el.ValueKind switch
+    {
+        JsonValueKind.String => el.GetString(),
+        JsonValueKind.Number => el.GetRawText(),
+        _                    => null,
+    };
 
     /// Returns true when a JsonElement has a meaningful (non-empty) value.
     internal static bool HasValue(JsonElement el) => el.ValueKind switch

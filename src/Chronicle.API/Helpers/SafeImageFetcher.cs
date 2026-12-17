@@ -201,6 +201,15 @@ public sealed class SafeImageFetcher
             if (address.Equals(IPAddress.IPv6None) || address.Equals(IPAddress.IPv6Any)) return false;
             var b = address.GetAddressBytes();
             if ((b[0] & 0xFE) == 0xFC) return false;                       // fc00::/7 unique local
+            if (b[0] == 0x20 && b[1] == 0x01 && b[2] == 0 && b[3] == 0) return false;   // 2001::/32 Teredo (hides an IPv4 address)
+
+            // Forms that carry an IPv4 address a translator or relay would connect to: the embedded address must pass too.
+            if (b[..12].All(x => x == 0))                                  // ::a.b.c.d IPv4-compatible (deprecated)
+                return IsPublicAddress(new IPAddress(b[12..16]));
+            if (b[0] == 0x00 && b[1] == 0x64 && b[2] == 0xFF && b[3] == 0x9B && b[4..12].All(x => x == 0))
+                return IsPublicAddress(new IPAddress(b[12..16]));          // 64:ff9b::/96 NAT64
+            if (b[0] == 0x20 && b[1] == 0x02)                              // 2002::/16 6to4
+                return IsPublicAddress(new IPAddress(b[2..6]));
             return true;
         }
 

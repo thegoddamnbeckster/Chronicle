@@ -152,6 +152,39 @@ public class MetadataResolutionServiceTests
     }
 
     [Fact]
+    public async Task ResolveAsync_DatesSentAsBareNumbers_DoNotThrow()
+    {
+        // A provider that sends only a year as a number used to make every resolve of the item throw (GetString on a Number).
+        var item = BuildItem("people", 0, """{"wikipedia":{"birthDate":1950,"deathDate":1940}}""");
+
+        var act = () => ResolveWithConfig(item, "people", 0, new()
+        {
+            ["birth_date"] = ["wikipedia"],
+            ["death_date"] = ["wikipedia"],
+        });
+
+        await act.Should().NotThrowAsync();
+        item.BirthDate.Should().BeNull();   // a bare year is no date
+        item.DeathDate.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ResolveAsync_TitleSentAsNumber_BecomesTheName_AndAnObjectOverviewIsIgnored()
+    {
+        var item = BuildItem("movies", 0, """{"tmdb":{"title":1917,"overview":{"text":"x"}}}""");
+        item.Overview = "kept";
+
+        await ResolveWithConfig(item, "movies", 0, new()
+        {
+            ["title"]    = ["tmdb"],
+            ["overview"] = ["tmdb"],
+        });
+
+        item.Name.Should().Be("1917");
+        item.Overview.Should().Be("kept");
+    }
+
+    [Fact]
     public async Task ResolveAsync_TitleAndYearNotPromotedAboveLevelZero()
     {
         var item = BuildItem("audiobooks", 1,

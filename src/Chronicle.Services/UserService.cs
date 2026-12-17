@@ -19,6 +19,17 @@ namespace Chronicle.Services
         // empty install would both become administrators.
         private static readonly SemaphoreSlim RegistrationGate = new(1, 1);
 
+        // Demote, deactivate and delete run one at a time for the same reason: "is anyone else an active admin?" and the save must not
+        // interleave, or two admins removing each other at the same moment would both pass the check and leave no administrator.
+        private static readonly SemaphoreSlim AdminChangeGate = new(1, 1);
+
+        private static async Task<T> UnderAdminGateAsync<T>(Func<Task<T>> work, CancellationToken ct)
+        {
+            await AdminChangeGate.WaitAsync(ct);
+            try { return await work(); }
+            finally { AdminChangeGate.Release(); }
+        }
+
         public UserService(ChronicleDbContext context, IPasswordHasher passwordHasher,
             IDeactivatedUserCache deactivated)
         {
@@ -181,7 +192,10 @@ namespace Chronicle.Services
             return user;
         }
 
-        public async Task<User> SetAdminAsync(int userId, bool isAdmin, CancellationToken ct = default)
+        public Task<User> SetAdminAsync(int userId, bool isAdmin, CancellationToken ct = default) =>
+            UnderAdminGateAsync(() => SetAdminCoreAsync(userId, isAdmin, ct), ct);
+
+        private async Task<User> SetAdminCoreAsync(int userId, bool isAdmin, CancellationToken ct)
         {
             var user = await _context.Users.FindAsync([userId], ct) ?? throw new UserNotFoundException(userId);
 
@@ -196,7 +210,10 @@ namespace Chronicle.Services
             return user;
         }
 
-        public async Task<User> SetActiveAsync(int userId, bool isActive, CancellationToken ct = default)
+        public Task<User> SetActiveAsync(int userId, bool isActive, CancellationToken ct = default) =>
+            UnderAdminGateAsync(() => SetActiveCoreAsync(userId, isActive, ct), ct);
+
+        private async Task<User> SetActiveCoreAsync(int userId, bool isActive, CancellationToken ct)
         {
             var user = await _context.Users.FindAsync([userId], ct) ?? throw new UserNotFoundException(userId);
 
@@ -215,7 +232,10 @@ namespace Chronicle.Services
             return user;
         }
 
-        public async Task DeleteUserAsync(int userId, CancellationToken ct = default)
+        public Task DeleteUserAsync(int userId, CancellationToken ct = default) =>
+            UnderAdminGateAsync(async () => { await DeleteUserCoreAsync(userId, ct); return true; }, ct);
+
+        private async Task DeleteUserCoreAsync(int userId, CancellationToken ct)
         {
             var user = await _context.Users.FindAsync([userId], ct) ?? throw new UserNotFoundException(userId);
 

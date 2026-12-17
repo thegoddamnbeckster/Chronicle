@@ -197,6 +197,13 @@ namespace Chronicle.Tests.Integration
         [InlineData("::ffff:10.0.0.5", false)]         // IPv4-mapped private
         [InlineData("::ffff:8.8.8.8", true)]
         [InlineData("2606:4700:4700::1111", true)]
+        [InlineData("64:ff9b::a00:1", false)]          // NAT64 of 10.0.0.1
+        [InlineData("64:ff9b::808:808", true)]         // NAT64 of 8.8.8.8
+        [InlineData("2002:7f00:1::1", false)]          // 6to4 of 127.0.0.1
+        [InlineData("2002:c0a8:101::1", false)]        // 6to4 of 192.168.1.1
+        [InlineData("2002:808:808::1", true)]          // 6to4 of 8.8.8.8
+        [InlineData("2001:0:4136:e378::1", false)]     // Teredo
+        [InlineData("::10.0.0.1", false)]              // IPv4-compatible private
         public void IsPublicAddress_ClassifiesCorrectly(string address, bool expected)
         {
             SafeImageFetcher.IsPublicAddress(System.Net.IPAddress.Parse(address)).Should().Be(expected);

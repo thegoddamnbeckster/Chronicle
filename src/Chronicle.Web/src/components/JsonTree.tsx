@@ -56,7 +56,7 @@ export function JsonTree({ data, depth = 0, onImageClick }: JsonTreeProps) {
           alt=""
           className={styles.thumbnail}
           onClick={() =>
-            onImageClick ? onImageClick(data) : window.open(data, '_blank')
+            onImageClick ? onImageClick(data) : window.open(data, '_blank', 'noopener,noreferrer')
           }
           onError={e => { e.currentTarget.style.display = 'none' }}
         />

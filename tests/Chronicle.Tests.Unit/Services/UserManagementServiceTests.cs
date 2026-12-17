@@ -132,6 +132,52 @@ namespace Chronicle.Tests.Unit.Services
             updated.IsAdmin.Should().BeTrue();
         }
 
+        [Theory]
+        [InlineData("demote")]
+        [InlineData("deactivate")]
+        [InlineData("delete")]
+        public async Task TwoAdminsRemovingEachOtherAtOnce_LeaveOneAdmin(string action)
+        {
+            // Each request has its own DbContext, as in the API. Without the gate both "is anyone else an admin?" checks could pass
+            // before either save, leaving no administrator at all. Repeated so an interleaving has many chances to show.
+            for (var round = 0; round < 25; round++)
+            {
+                var options = new DbContextOptionsBuilder<ChronicleDbContext>()
+                    .UseInMemoryDatabase($"admin-race-{action}-{round}-{Guid.NewGuid()}").Options;
+                var hasher = new Mock<IPasswordHasher>();
+                hasher.Setup(h => h.HashPassword(It.IsAny<string>())).Returns<string>(p => "hashed:" + p);
+                var cache = new DeactivatedUserCache();
+
+                int a, b;
+                await using (var seed = new ChronicleDbContext(options))
+                {
+                    var seeder = new UserService(seed, hasher.Object, cache);
+                    a = (await seeder.CreateUserAsync("a", "password1", null, null, null, null, true)).Id;
+                    b = (await seeder.CreateUserAsync("b", "password1", null, null, null, null, true)).Id;
+                }
+
+                await using var ctxA = new ChronicleDbContext(options);
+                await using var ctxB = new ChronicleDbContext(options);
+                var svcA = new UserService(ctxA, hasher.Object, cache);
+                var svcB = new UserService(ctxB, hasher.Object, cache);
+
+                Task Remove(UserService svc, int id) => action switch
+                {
+                    "demote"     => svc.SetAdminAsync(id, false),
+                    "deactivate" => svc.SetActiveAsync(id, false),
+                    _            => svc.DeleteUserAsync(id),
+                };
+
+                var results = await Task.WhenAll(
+                    Task.Run(async () => { try { await Remove(svcA, b); return true; } catch (LastAdminException) { return false; } }),
+                    Task.Run(async () => { try { await Remove(svcB, a); return true; } catch (LastAdminException) { return false; } }));
+
+                results.Count(ok => ok).Should().Be(1, "exactly one of the two removals may succeed");
+                await using var check = new ChronicleDbContext(options);
+                (await check.Users.CountAsync(u => u.IsAdmin && u.IsActive)).Should().Be(1);
+            }
+        }
+
         [Fact]
         public async Task SetAdminAsync_DemoteLastAdmin_Throws()
         {
