@@ -15,7 +15,6 @@ import {
   type EnrichmentStats,
 } from '@/api/enrichment'
 import { getImportProgress, type ImportProgressState } from '@/api/scan'
-import { getRecordsSummary, retryFailedRecords, type RecordsSummary } from '@/api/records'
 import {
   cronToParams,
   paramsToCron,
@@ -347,84 +346,8 @@ return (
             </tbody>
           </table>
           </div>
-          <RecordsSection />
         </div>
       )}
-    </div>
-  )
-}
-
-// ── Provider records ─────────────────────────────────────────────────────────
-
-const RECORD_STATES = ['Queued', 'Held', 'Failed', 'Gone', 'NotPermitted'] as const
-
-const RECORD_STATE_HELP: Record<(typeof RECORD_STATES)[number], string> = {
-  Queued: 'Not cached yet; waiting to be fetched from the source.',
-  Held: 'Cached. Fetched and stored; fetched again only when its refresh period passes.',
-  Failed: 'The last fetch failed (the source was unreachable or refused). Retry failed puts them back in the queue.',
-  Gone: 'The source no longer has this record. The cached copy is kept.',
-  NotPermitted: 'The source would not allow this record to be fetched.',
-}
-
-/** What each plugin's record job holds: every pressing, label and list a plugin keeps whole, by state, with a way to put the failed ones back. */
-function RecordsSection() {
-  const [summary, setSummary] = useState<RecordsSummary | null>(null)
-  const [busy, setBusy] = useState<string | null>(null)
-
-  const load = useCallback(async () => {
-    try { setSummary(await getRecordsSummary()) } catch { /* not an administrator, or nothing yet: the section stays out of the way */ }
-  }, [])
-  useEffect(() => {
-    load()
-    const id = setInterval(load, 15_000)
-    return () => clearInterval(id)
-  }, [load])
-
-  const plugins = Array.from(new Set((summary?.records ?? []).map(r => r.pluginId))).sort()
-  if (!summary || plugins.length === 0) return null
-  const count = (pluginId: string, state: string) => summary.records.find(r => r.pluginId === pluginId && r.state === state)?.count ?? 0
-
-  async function retry(pluginId: string) {
-    setBusy(pluginId)
-    try { await retryFailedRecords(pluginId); await load() } finally { setBusy(null) }
-  }
-
-  return (
-    <div data-testid="records-section" style={{ marginTop: '1.25rem', paddingTop: '1rem', borderTop: '1px solid var(--border)' }}>
-      <h3 style={{ margin: '0 0 0.25rem', fontSize: '0.95rem' }}>Provider Records (cache)</h3>
-      <p style={{ margin: '0 0 0.75rem', fontSize: '0.8rem', color: 'var(--text-muted)', lineHeight: 1.45 }}>
-        A cache of the records some plugins fetch from their source (for example every release, label or list), so Chronicle can build
-        titles from them without asking the source again. Records are fetched in the background, one at a time; each row counts one
-        plugin's cache by state. Hover a heading for what it means. Nothing is removed when a source stops returning a record.
-      </p>
-      <div className={styles.enrichTableWrap}>
-        <table className={styles.enrichTable}>
-          <thead>
-            <tr>
-              <th className={styles.enrichTh}>Plugin</th>
-              {RECORD_STATES.map(st => <th key={st} className={`${styles.enrichTh} ${styles.enrichThNum}`} title={RECORD_STATE_HELP[st]}>{st === 'NotPermitted' ? 'Not permitted' : st}</th>)}
-              <th className={styles.enrichTh} title="Sets of records that could not be combined into a title, with the reason on hover. Retry failed tries them again.">Groups failed</th>
-              <th className={styles.enrichTh} />
-            </tr>
-          </thead>
-          <tbody>
-            {plugins.map(p => {
-              const failedGroups = summary.failedGroups.filter(g => g.pluginId === p)
-              return (
-                <tr key={p} className={styles.enrichRow}>
-                  <td className={styles.enrichTd}>{p.replace('chronicle.plugin.', '')}</td>
-                  {RECORD_STATES.map(st => <td key={st} className={`${styles.enrichTd} ${styles.enrichTdNum}`}>{count(p, st).toLocaleString()}</td>)}
-                  <td className={`${styles.enrichTd} ${styles.enrichTdNum}`} title={failedGroups.map(g => `${g.groupKey}: ${g.lastError ?? ''}`).join('\n')}>{failedGroups.length}</td>
-                  <td className={`${styles.enrichTd} ${styles.enrichActions}`}>
-                    <button className={styles.editBtn} onClick={() => retry(p)} disabled={busy === p || (count(p, 'Failed') === 0 && failedGroups.length === 0)}
-                      title="Put this plugin's failed records back in the queue">Retry failed</button>
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
     </div>
   )
 }
