@@ -39,7 +39,11 @@ namespace Chronicle.Services
         /// <summary>The progress (1-100) at which the reporting client counts a play as
         /// watched: each scrobbler has its own setting. Null means the client sent none, so
         /// the server-wide "Counts as watched at" tunable applies.</summary>
-        double? WatchedPercent = null
+        double? WatchedPercent = null,
+        /// <summary>Music: with <see cref="AlbumName"/> and <see cref="Title"/> identifies the track under its artist and album
+        /// (see MusicItemResolver). Used only for a media type whose import shape is artist-album-track.</summary>
+        string? ArtistName = null,
+        string? AlbumName = null
     );
 
     public record ScrobbleResult(

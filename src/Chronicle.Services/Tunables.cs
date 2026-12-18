@@ -30,6 +30,11 @@ public static class Tunables
         "tuning.scrobble.history_session_gap_seconds", "Playback tracking", "Watch session gap",
         "Plays of one item further apart than this are separate viewings in the history.", 1800, 60, 86400, "seconds");
 
+    public static readonly TunableDefinition SamePlaySeconds = new(
+        "tuning.play.same_play_seconds", "Playback tracking", "Same music play within",
+        "A play of a track that another source already recorded (a player's scrobbler and a Last.fm or ListenBrainz import) is one play when their times are this close and the artist, album and track are the same.",
+        90, 10, 600, "seconds");
+
     public static readonly TunableDefinition EnrichmentRetryHours = new(
         "tuning.enrichment.retry_hours", "Metadata", "Retry a failed lookup after",
         "How long a provider lookup that failed or found nothing rests before it is tried again.", 24, 1, 720, "hours");
@@ -113,7 +118,7 @@ public static class Tunables
 
     public static readonly IReadOnlyList<TunableDefinition> All =
     [
-        WatchedPercent, ActiveSessionSeconds, HistorySessionGapSeconds,
+        WatchedPercent, ActiveSessionSeconds, HistorySessionGapSeconds, SamePlaySeconds,
         EnrichmentRetryHours, EnrichmentPauseWaitSeconds, EnrichmentPauseWaitMaxMinutes, EnrichmentInPlaceWaitMinutes, EnrichmentOutageHours, ConfidenceThreshold, FullCreditsDays,
         YearConflictGap, PeopleRecordsPerRun, SeriesRecheckDays, SeriesChecksPerRun, SeriesFailureRetryDays, SeriesFailuresToStop,
         FetchMissingRetryMinutes, ImageCheckValidHours, ImageCheckInvalidMinutes, DeviceScanActiveMinutes,

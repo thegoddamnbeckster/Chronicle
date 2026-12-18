@@ -905,113 +905,13 @@ public class SyncOrchestrationService : ISyncOrchestrationService
 
     // ── Music hierarchy ───────────────────────────────────────────────────────
 
-    internal const string UnknownAlbumName = "Unknown Album";
+    internal const string UnknownAlbumName = MusicItemResolver.UnknownAlbumName;
 
-    /// <summary>
-    /// Finds or creates the Artist → Album → Track chain for one imported play.
-    ///
-    /// Names must match EXACTLY (case-insensitively, ignoring surrounding whitespace) at every level; no
-    /// year-prefix, parenthetical or punctuation folding. The one looser path is an identifier: a MusicBrainz
-    /// recording id carried by the play matches its track directly. A play that matches nothing becomes a new
-    /// stub. The importing plugin's own ExternalId is NOT grafted onto an existing item: a play carries a
-    /// name-built id that would overwrite the richer id the metadata plugin already stored for it.
-    /// </summary>
-    private async Task<(MediaItem item, bool isNew)> MatchOrCreateMusicAsync(
-        ChronicleDbContext db, ImportedWatchEvent evt, string pluginId, CancellationToken ct)
-    {
-        var musicTypeName = MediaItemMatcher.NormalizeMediaTypeName(evt.MediaType);
-        var mediaType = await db.MediaTypes.FirstOrDefaultAsync(t => t.Name == musicTypeName, ct)
-            ?? throw new InvalidOperationException($"Media type '{musicTypeName}' not found in database.");
-        var source = SourceFromPluginId(pluginId);
-
-        // Track shortcuts: an id match needs no artist/album at all.
-        var byOwn = await db.MediaExternalIds
-            .Where(e => e.Source == source && e.ExternalId == evt.ExternalId)
-            .Select(e => e.MediaItemId).FirstOrDefaultAsync(ct);
-        if (byOwn != 0 && await db.MediaItems.FindAsync([byOwn], ct) is { } ownItem)
-            return (ownItem, false);
-
-        foreach (var (src, extId) in evt.AdditionalIds)
-        {
-            var byAdditional = await db.MediaExternalIds
-                .Where(e => e.Source == src && e.ExternalId == extId)
-                .Select(e => e.MediaItemId).FirstOrDefaultAsync(ct);
-            if (byAdditional != 0 && await db.MediaItems.FindAsync([byAdditional], ct) is { } found)
-                return (found, false);
-        }
-
-        // Level 0: Artist
-        var artistName = evt.ArtistName!.Trim();
-        var artist = await FindMusicItemAsync(db, mediaType.Id, 0, null, artistName, ct)
-            ?? await CreateMusicItemAsync(db, mediaType.Id, 0, null, artistName, ct);
-
-        // A play with no album: the track may already sit under one of the artist's real albums, so look there
-        // before an "Unknown Album" is created for it.
-        var hasAlbum = !string.IsNullOrWhiteSpace(evt.AlbumName);
-        if (!hasAlbum && await FindTrackUnderArtistAsync(db, mediaType.Id, artist.Id, evt.Title, ct) is { } underArtist)
-            return (underArtist, false);
-
-        // Level 1: Album
-        var albumName = hasAlbum ? evt.AlbumName!.Trim() : UnknownAlbumName;
-        var album = await FindMusicItemAsync(db, mediaType.Id, 1, artist.Id, albumName, ct)
-            ?? await CreateMusicItemAsync(db, mediaType.Id, 1, artist.Id, albumName, ct);
-
-        // Level 2: Track
-        var track = await FindMusicItemAsync(db, mediaType.Id, 2, album.Id, evt.Title, ct);
-        if (track is not null) return (track, false);
-
-        var stub = await CreateMusicItemAsync(db, mediaType.Id, 2, album.Id, evt.Title.Trim(), ct);
-        foreach (var (s, v) in evt.AdditionalIds)
-            db.MediaExternalIds.Add(new MediaExternalId { MediaItemId = stub.Id, Source = s, ExternalId = v });
-        await db.SaveChangesAsync(ct);
-        return (stub, true);
-    }
-
-    private static async Task<MediaItem?> FindMusicItemAsync(
-        ChronicleDbContext db, int mediaTypeId, int level, int? parentId, string name, CancellationToken ct)
-    {
-        var lower = name.Trim().ToLowerInvariant();
-        return await db.MediaItems
-            .FirstOrDefaultAsync(i => i.MediaTypeId == mediaTypeId && i.HierarchyLevel == level
-                && i.ParentId == parentId && i.Name.ToLower() == lower, ct);
-    }
-
-    private static async Task<MediaItem?> FindTrackUnderArtistAsync(
-        ChronicleDbContext db, int mediaTypeId, int artistId, string title, CancellationToken ct)
-    {
-        var lower = title.Trim().ToLowerInvariant();
-        return await db.MediaItems
-            .FirstOrDefaultAsync(i => i.MediaTypeId == mediaTypeId && i.HierarchyLevel == 2
-                && i.Name.ToLower() == lower
-                && db.MediaItems.Any(al => al.Id == i.ParentId && al.ParentId == artistId && al.HierarchyLevel == 1), ct);
-    }
-
-    private async Task<MediaItem> CreateMusicItemAsync(
-        ChronicleDbContext db, int mediaTypeId, int level, int? parentId, string name, CancellationToken ct)
-    {
-        var item = new MediaItem
-        {
-            Name = name, MediaTypeId = mediaTypeId, HierarchyLevel = level, ParentId = parentId,
-            CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow,
-        };
-        db.MediaItems.Add(item);
-        await db.SaveChangesAsync(ct);
-
-        // Pending enrichment rows for every metadata plugin that handles this type.
-        var typeName = MediaTypeRegistry.FindById(mediaTypeId)?.Name ?? string.Empty;
-        foreach (var (mpPluginId, mp, _) in _registry.GetMetadataProviderEntries())
-        {
-            if (!mp.GetSupportedMediaTypes().Any(t => MediaTypeRegistry.ProviderDeclaresType(t.MediaTypeName, typeName)))
-                continue;
-            db.MediaEnrichments.Add(new MediaItemEnrichment
-            {
-                MediaItemId = item.Id, PluginId = mpPluginId,
-                Status = EnrichmentStatus.Pending, MaxRetries = 3,
-            });
-        }
-        await db.SaveChangesAsync(ct);
-        return item;
-    }
+    /// <summary>Finds or creates the Artist → Album → Track chain for one imported play (see <see cref="MusicItemResolver"/>).</summary>
+    private Task<(MediaItem item, bool isNew)> MatchOrCreateMusicAsync(
+        ChronicleDbContext db, ImportedWatchEvent evt, string pluginId, CancellationToken ct) =>
+        MusicItemResolver.ResolveAsync(db, _registry, evt.MediaType, evt.ArtistName!, evt.AlbumName, evt.Title,
+            SourceFromPluginId(pluginId), evt.ExternalId, evt.AdditionalIds, ct);
 
     private static async Task<int> GetRootItemIdAsync(
         ChronicleDbContext db, MediaItem item, CancellationToken ct)
@@ -1027,7 +927,7 @@ public class SyncOrchestrationService : ISyncOrchestrationService
 
     // ── Watch event ───────────────────────────────────────────────────────────
 
-    private static async Task<int> UpsertWatchEventAsync(
+    internal static async Task<int> UpsertWatchEventAsync(
         ChronicleDbContext db, int mediaItemId, int userId, ImportedWatchEvent evt, string sourceName, CancellationToken ct)
     {
         var ts = evt.WatchedAt.UtcDateTime;
@@ -1038,6 +938,12 @@ public class SyncOrchestrationService : ISyncOrchestrationService
             .Where(l => l.UserId == userId && l.MediaItemId == mediaItemId)
             .Select(l => l.WatchResetAt).FirstOrDefaultAsync(ct);
         if (WatchResetGuard.IsAtOrBeforeReset(ts, null, resetAt)) return 0;
+
+        // The same play of a track may already be here from a player's own scrobbler (or another import): their times agree to
+        // seconds, never exactly. See SamePlayGuard.
+        if (!evt.WatchedAtIsApproximate && SamePlayGuard.IsTrackType(MediaItemMatcher.NormalizeMediaTypeName(evt.MediaType))
+            && await SamePlayGuard.FindAsync(db, userId, mediaItemId, ts, ct) is not null)
+            return 0;
 
         // Approximate timestamps (source gave no real per-item time, so we fell back to
         // "now") are a fresh value on every sync run and can never match by exact equality.

@@ -21,7 +21,11 @@ namespace Chronicle.API.DTOs
         string? EpisodeTitle = null,
         /// <summary>The reporting client's own "watched" setting. Omit to use the
         /// server-wide "Counts as watched at" value.</summary>
-        [Range(1, 100)] double? WatchedPercent = null
+        [Range(1, 100)] double? WatchedPercent = null,
+        /// <summary>Music: the track's artist, album and (in <c>Title</c>) title identify it together. An artist
+        /// without an album is refused. The play is filed under Artist > Album > Track exactly as an import files it.</summary>
+        [StringLength(500)] string? ArtistName = null,
+        [StringLength(500)] string? AlbumName = null
     );
 
     /// <summary>A scrobbler saying that something is playing and it cannot tell what. Carries no

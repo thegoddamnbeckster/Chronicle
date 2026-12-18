@@ -5,6 +5,7 @@ using Chronicle.Core.Exceptions;
 using Chronicle.Core.Models;
 using Chronicle.Data;
 using Chronicle.Services;
+using Chronicle.Services.Matching;
 using Chronicle.Services.Notifications;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -54,6 +55,12 @@ namespace Chronicle.API.Controllers
                 return BadRequest(ApiResponse<ScrobbleResponseDto>.Fail(
                     "MEDIA_ITEM_REQUIRED", "Supply either mediaItemId or title (+ optional externalIds/year)."));
 
+            // A track is identified by artist, album and title together. A player that knows the artist but not the album must
+            // send nothing: filing it under "any album" would fuse different albums that share a song name.
+            if (!string.IsNullOrWhiteSpace(request.ArtistName) && string.IsNullOrWhiteSpace(request.AlbumName))
+                return UnprocessableEntity(ApiResponse<ScrobbleResponseDto>.Fail(
+                    "ALBUM_REQUIRED", "A track is identified by artist, album and title; supply albumName."));
+
             var userId = GetUserId();
             try
             {
@@ -69,7 +76,9 @@ namespace Chronicle.API.Controllers
                     request.Season,
                     request.Episode,
                     request.EpisodeTitle,
-                    request.WatchedPercent
+                    request.WatchedPercent,
+                    request.ArtistName,
+                    request.AlbumName
                 ), HttpContext.RequestAborted);
 
                 return Ok(ApiResponse<ScrobbleResponseDto>.Ok(new ScrobbleResponseDto(
@@ -88,6 +97,10 @@ namespace Chronicle.API.Controllers
             catch (ArgumentException ex)
             {
                 return BadRequest(ApiResponse<ScrobbleResponseDto>.Fail("MEDIA_ITEM_REQUIRED", ex.Message));
+            }
+            catch (MusicTypeNotFoundException ex)
+            {
+                return UnprocessableEntity(ApiResponse<ScrobbleResponseDto>.Fail("MUSIC_TYPE_NOT_FOUND", ex.Message));
             }
         }
 

@@ -24,6 +24,7 @@ namespace Chronicle.Services
         {
             var mediaItemId = request.MediaItemId
                 ?? (await FindOrCreateMediaItemAsync(request, ct)).Id;
+            var isTrack = await SamePlayGuard.IsTrackItemAsync(_context, mediaItemId, ct);
 
             var mediaItemExists = await _context.MediaItems.AnyAsync(m => m.Id == mediaItemId, ct);
             if (!mediaItemExists)
@@ -72,6 +73,11 @@ namespace Chronicle.Services
                     }, false);
             }
 
+            // A track another source already recorded as this same play (see SamePlayGuard) is not recorded twice.
+            if (isTrack && markedAsWatched && request.Timestamp is { } playedAt
+                && await SamePlayGuard.FindAsync(_context, userId, mediaItemId, playedAt, ct) is { } samePlay)
+                return new ScrobbleResult(samePlay, true);
+
             var isCrossShowPoisoned = await IsCrossShowPoisonedTimestampAsync(userId, mediaItemId, timestamp, ct);
             if (isCrossShowPoisoned)
                 markedAsWatched = false;
@@ -84,9 +90,13 @@ namespace Chronicle.Services
             // existing field alone (or, for a brand-new row, add it with no inferred
             // status/progress) -- nothing about this item's derived state may move as a
             // result of a timestamp already proven fabricated.
-            var entry = await UpsertLibraryStateAsync(
-                userId, mediaItemId, isCrossShowPoisoned ? null : request.ProgressPercent, markedAsWatched, timestamp, ct,
-                poisoned: isCrossShowPoisoned);
+            // Music is only ever played or not: a track report below its own watched mark leaves the library alone (no row, no
+            // status, no resume position), and is kept as an event only because the Now Playing card reads events.
+            var entry = isTrack && !markedAsWatched
+                ? null
+                : await UpsertLibraryStateAsync(
+                    userId, mediaItemId, isCrossShowPoisoned ? null : request.ProgressPercent, markedAsWatched, timestamp, ct,
+                    poisoned: isCrossShowPoisoned);
 
             // Idempotency guard, checked up front: Kodi's periodic reconciliation pass
             // resends every library item's state on every tick using Kodi's own lastplayed
@@ -122,7 +132,7 @@ namespace Chronicle.Services
                 await _context.SaveChangesAsync(ct);
                 return new ScrobbleResult(evt, markedAsWatched);
             }
-            catch (DbUpdateException ex) when (IsUniqueConstraintViolation(ex, "user_libraries"))
+            catch (DbUpdateException ex) when (entry is not null && IsUniqueConstraintViolation(ex, "user_libraries"))
             {
                 // Two concurrent first-time scrobbles for the same (user, item) both found
                 // no existing row and both tried to insert, tripping the unique index. The
@@ -195,6 +205,16 @@ namespace Chronicle.Services
         /// </summary>
         private async Task<MediaItem> FindOrCreateMediaItemAsync(ScrobbleRequest request, CancellationToken ct)
         {
+            // Music: artist, album and title together identify the track, filed exactly as an import files it.
+            if (!string.IsNullOrWhiteSpace(request.ArtistName)
+                && SamePlayGuard.IsTrackType(MediaItemMatcher.NormalizeMediaTypeName(request.MediaType ?? "track")))
+            {
+                if (string.IsNullOrWhiteSpace(request.Title) || string.IsNullOrWhiteSpace(request.AlbumName))
+                    throw new ArgumentException("A track is identified by artist, album and title; all three are required.");
+                return (await MusicItemResolver.ResolveAsync(_context, _plugins, request.MediaType ?? "track",
+                    request.ArtistName, request.AlbumName, request.Title, null, null, request.ExternalIds, ct)).item;
+            }
+
             request = ApplyEmbeddedEpisodeInfoIfNeeded(request);
             var externalIds = request.ExternalIds ?? new Dictionary<string, string>();
             var found = await TryFindMediaItemAsync(request.Title, request.Year, request.MediaType, externalIds, ct);
@@ -517,6 +537,17 @@ namespace Chronicle.Services
                 .Select(m => new { m.Id, m.PosterUrl })
                 .ToDictionaryAsync(m => m.Id, ct);
 
+            // A track has no artwork of its own: the card shows its album's, then its artist's.
+            var trackIds = latestPerDevice.Where(e => e.MediaItem!.HierarchyLevel == 2 && e.MediaItem.ParentId.HasValue
+                    && SamePlayGuard.IsTrackType(MediaTypeRegistry.FindById(e.MediaItem.MediaTypeId)?.Name))
+                .Select(e => e.MediaItemId).ToHashSet();
+            var albumIds = latestPerDevice.Where(e => trackIds.Contains(e.MediaItemId)).Select(e => e.MediaItem!.ParentId!.Value).Distinct().ToList();
+            var albumsById = await _context.MediaItems.Where(m => albumIds.Contains(m.Id))
+                .Select(m => new { m.Id, m.ParentId, m.PosterUrl }).ToDictionaryAsync(m => m.Id, ct);
+            var artistIds = albumsById.Values.Where(a => a.ParentId.HasValue).Select(a => a.ParentId!.Value).Distinct().ToList();
+            var artistsById = await _context.MediaItems.Where(m => artistIds.Contains(m.Id))
+                .Select(m => new { m.Id, m.PosterUrl }).ToDictionaryAsync(m => m.Id, ct);
+
             return latestPerDevice.Select(e =>
             {
                 var runtimeMinutes = e.MediaItem!.RuntimeMinutes;
@@ -527,6 +558,13 @@ namespace Chronicle.Services
 
                 int? season = null, episode = null;
                 var posterUrl = e.MediaItem.PosterUrl;
+                if (posterUrl is null && trackIds.Contains(e.MediaItemId)
+                    && albumsById.TryGetValue(e.MediaItem.ParentId!.Value, out var albumRow))
+                {
+                    posterUrl = albumRow.PosterUrl;
+                    if (posterUrl is null && albumRow.ParentId.HasValue && artistsById.TryGetValue(albumRow.ParentId.Value, out var artistRow))
+                        posterUrl = artistRow.PosterUrl;
+                }
                 if (e.MediaItem.HierarchyLevel == 2 && e.MediaItem.ParentId.HasValue
                     && seasonsById.TryGetValue(e.MediaItem.ParentId.Value, out var seasonRow))
                 {

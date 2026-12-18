@@ -451,6 +451,14 @@ the address and the time left (`expiresInSeconds`), and say plainly when the dev
   where it was paused is fine, and the Netflix TV app sends it). When playback resumes part-way, do not send an opening
   report.
 * "Now playing" is inferred from recent events; there is no start or stop call.
+* **Music.** For a track send `mediaType` `track`, `title` (the track), `artistName` and `albumName`: artist, album and title
+  together identify it, filed under Artist > Album as an import files it, so the same song on two albums, or the same album
+  name under two artists, are different items. An artist without an album is refused (422 `ALBUM_REQUIRED`): send nothing
+  rather than guess the album. Music keeps no resume position and no in-progress state: a report below its `watchedPercent` is
+  only a "now playing" event, and only a report at or above it counts as a play. A play that another source (a Last.fm or
+  ListenBrainz import, another scrobbler) already recorded within `tuning.play.same_play_seconds` (90) for the same item is not
+  recorded twice, whichever arrives first, so stamp the completion with the time the play **started** (what Last.fm and
+  ListenBrainz use) and send it once.
 * `deviceName` is what the Now playing card and history show. A client that reports one app on a device adds it to the
   name (`Living room TV · Netflix`).
 
