@@ -29,6 +29,14 @@ public class TaskFailureTriageTests
         TaskFailureTriage.Classify(ex).Should().Be(expected);
 
     [Fact]
+    public void AServiceTellingUsToWait_IsPaused_NotFixable()
+    {
+        var ex = new HttpRequestException("browser check") { Data = { ["RetryAfter"] = TimeSpan.FromHours(1) } };
+        TaskFailureTriage.Classify(ex).Should().Be(TaskFailureKind.Paused);
+        TaskFailureTriage.Classify(new InvalidOperationException("sync failed", ex)).Should().Be(TaskFailureKind.Paused);
+    }
+
+    [Fact]
     public void AVersionMismatchInsideAWrapper_IsStillAVersionMismatch() =>
         TaskFailureTriage.Classify(new InvalidOperationException("sync failed", new MissingMethodException("x")))
             .Should().Be(TaskFailureKind.PluginIncompatible);

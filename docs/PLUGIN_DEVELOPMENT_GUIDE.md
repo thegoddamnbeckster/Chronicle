@@ -465,8 +465,8 @@ has no title it may send, `POST /api/v1/scrobble/unidentified` once for that fau
 ```
 
 * `heard` (100 at most) is what the client received, as short kind names (letters, digits, `_`), never text from the player.
-* Nothing is added to the library. The administrators and the key's owner get one notification per device until it is
-  read (`{ "notified": false }` when there was nobody new to tell).
+* Nothing is added to the library. The report is written to Chronicle's log; nobody is notified (`{ "notified": false }`
+  always, kept so existing clients keep working).
 * Send nothing more until you have identified something again. Show nothing on the player and interrupt nothing.
 * An older Chronicle answers 404: drop it.
 

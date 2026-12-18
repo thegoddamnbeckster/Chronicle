@@ -11,6 +11,9 @@ namespace Chronicle.Services.Notifications
         /// <summary>A bug (null reference, bad cast, index out of range...). Nothing an administrator can do from the
         /// interface; it is logged and visible on the Background Tasks page, but not put in the bell.</summary>
         Internal,
+        /// <summary>A service told Chronicle to wait (rate limit, bot check): the exception carries <c>Data["RetryAfter"]</c>
+        /// and the work resumes by itself. Nothing for an administrator to do, so it is logged, not put in the bell.</summary>
+        Paused,
     }
 
     /// <summary>Sorts a failed task's exception into what the person looking at the bell could do about it, so the bell
@@ -24,6 +27,7 @@ namespace Chronicle.Services.Notifications
             // A version mismatch anywhere in the chain is the story; otherwise the root cause decides, so a bug wrapped
             // in a generic exception still reads as a bug and a network error wrapped in one as a network error.
             if (chain.Any(e => KindOf(e) == TaskFailureKind.PluginIncompatible)) return TaskFailureKind.PluginIncompatible;
+            if (chain.Any(e => e.Data["RetryAfter"] is TimeSpan wait && wait > TimeSpan.Zero)) return TaskFailureKind.Paused;
             return KindOf(chain[^1]);
         }
 

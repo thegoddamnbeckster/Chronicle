@@ -554,6 +554,10 @@ public sealed class TaskSchedulerService : BackgroundService, ITaskSchedulerServ
                     else
                         _log.Warning("TaskScheduler: '{TaskId}' failed because its plugin is not compatible with this Chronicle and no update is available; not announced in the notification bell", taskId);
                 }
+                else if (kind == Notifications.TaskFailureKind.Paused)
+                {
+                    _log.Warning("TaskScheduler: '{TaskId}' was told to wait by the service it talks to ({Error}); it resumes by itself, not announced in the notification bell", taskId, error);
+                }
                 else
                 {
                     _log.Warning("TaskScheduler: '{TaskId}' failed with an internal error; not announced in the notification bell", taskId);

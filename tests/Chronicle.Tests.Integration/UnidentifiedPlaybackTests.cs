@@ -35,32 +35,20 @@ namespace Chronicle.Tests.Integration
             heard = new[] { new { kind = "PLAYING", secondsAgo = 290 }, new { kind = "LOADING", secondsAgo = 301 } },
         };
 
-        private async Task<List<Notification>> NotificationsAsync(int userId, string device)
-        {
-            using var scope = _factory.Services.CreateScope();
-            var db = scope.ServiceProvider.GetRequiredService<ChronicleDbContext>();
-            return await db.Notifications.AsNoTracking()
-                .Where(n => n.UserId == userId && n.Kind == NotificationKinds.ScrobbleUnidentified && n.Title.StartsWith(device))
-                .ToListAsync();
-        }
-
-        private static async Task<bool> Notified(HttpResponseMessage r) =>
-            JsonDocument.Parse(await r.Content.ReadAsStringAsync()).RootElement.GetProperty("data").GetProperty("notified").GetBoolean();
-
         [Fact]
-        public async Task TellsTheOwnerOnce_UntilItIsRead()
+        public async Task OnlyLogsIt_NobodyIsNotified()
         {
             var (client, userId) = await SignInAsync();
             var device = $"TV {Guid.NewGuid():N}";
 
-            var first = await client.PostAsJsonAsync(Url, Report(device));
-            var second = await client.PostAsJsonAsync(Url, Report(device));
+            var response = await client.PostAsJsonAsync(Url, Report(device));
 
-            first.StatusCode.Should().Be(HttpStatusCode.OK);
-            (await Notified(first)).Should().BeTrue();
-            (await Notified(second)).Should().BeFalse();
-            var note = (await NotificationsAsync(userId, device)).Should().ContainSingle().Subject;
-            note.Body.Should().Contain("5 minutes").And.Contain("LOADING, PLAYING");
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement
+                .GetProperty("data").GetProperty("notified").GetBoolean().Should().BeFalse();
+            using var scope = _factory.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<ChronicleDbContext>();
+            (await db.Notifications.CountAsync(n => n.UserId == userId && n.Title.StartsWith(device))).Should().Be(0);
         }
 
         [Fact]
