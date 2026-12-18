@@ -316,3 +316,12 @@ Facts found by running the plugin in MusicBee 3.7 (interface 43.58), recorded so
    `div`. The same component serves every scrobbler, so Kodi and Netflix get the same links (show and season there).
 4. The saved delay in an existing settings file is not re-defaulted: an install made before this change keeps its 20 s until
    the setting is changed.
+5. **Live result.** Verified in MusicBee 3.7 against a running Chronicle: live reports every 30 s, a completed play recorded as one
+   watched event stamped with its start, the track filed under its existing artist and album, track end followed by the next
+   track's start within 3 s. A track resumed near its end by MusicBee never reaches the mark, by design (time played counts, not position).
+6. **Other scrobblers.** Kodi (v2.6.7) now sends the stopped call on pause, stop, end and error, and a forced update on resume.
+   The Netflix Android TV scrobbler has not been changed: it needs a JDK and the Android SDK to build, neither present on the
+   development PC. Until then its card fades after the activity window as before.
+7. **An artist's summary comes from the priority list, not from what exists.** The `music` overview order starts with MusicBrainz, whose
+   artist "overview" is a one-line descriptor ("Group · US · Active from 2010"); it wins over the Wikipedia, TheAudioDB or Discogs
+   biographies that are stored. A different order is a configuration choice (Settings → Metadata assignment), not a defect.
