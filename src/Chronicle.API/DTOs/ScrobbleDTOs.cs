@@ -36,6 +36,9 @@ namespace Chronicle.API.DTOs
         [MaxLength(100)] List<PlaybackSignalDto>? Heard = null
     );
 
+    /// <summary>A scrobbler says playback on its device has stopped or paused: Now Playing drops the device's entry at once.</summary>
+    public record PlaybackStoppedDto([Required, StringLength(150, MinimumLength = 1)] string DeviceName);
+
     public record PlaybackSignalDto(
         [Required, RegularExpression("^[A-Za-z0-9_]{1,40}$")] string Kind,
         [Range(0, 86400)] int SecondsAgo

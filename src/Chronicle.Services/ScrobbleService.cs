@@ -501,6 +501,8 @@ namespace Chronicle.Services
                 .Where(e => e.DeviceName is null || !e.DeviceName.Contains(ReconciliationDeviceName, StringComparison.OrdinalIgnoreCase))
                 .GroupBy(e => e.DeviceName ?? "Unknown Device")
                 .Select(g => g.First()) // already ordered desc by Timestamp above
+                // A device that said it stopped (and has not played since) is not playing, whatever its last event's age.
+                .Where(e => !PlaybackStops.IsStoppedSince(userId, e.DeviceName ?? "Unknown Device", e.CreatedAt))
                 .ToList();
 
             // Per-user request (2026-08-28): show the caller's OWN rating for whatever's

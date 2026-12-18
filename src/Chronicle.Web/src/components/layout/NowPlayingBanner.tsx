@@ -44,23 +44,20 @@ export default function NowPlayingBanner() {
   return (
     <div className={styles.stack}>
       {sessions.map(session => {
-        // Same breadcrumb shape as api/reports.ts's ancestorBreadcrumb(), inlined rather than
-        // imported: that helper was uncommitted, unstable working-tree state elsewhere in the
-        // repo at the time this was written, not something worth taking a hard dependency on.
-        const context = session.ancestors && session.ancestors.length > 0
-          ? session.ancestors.map(a => a.name).join(' › ')
-          : null
+        // Each ancestor (artist, album; show, season) links to its own page; the title links to the item itself and
+        // is stretched over the whole card, so a click anywhere else still opens the item. Links cannot nest, so the
+        // card is a div and the title link carries the stretch.
+        const ancestors = session.ancestors ?? []
         const percent = Math.max(0, Math.min(100, session.progressPercent))
         const timeText = session.elapsedMinutes != null && session.runtimeMinutes != null
           ? `${formatMinutes(session.elapsedMinutes)} / ${formatMinutes(session.runtimeMinutes)}`
           : null
 
         return (
-          <Link
+          <div
             // deviceName, not mediaItemId, is the stable per-row identity — two devices can
             // legitimately be watching the same item at once (e.g. a rewatch on two TVs).
             key={session.deviceName ?? `item-${session.mediaItemId}`}
-            to={`/media/${session.mediaItemId}`}
             className={styles.banner}
           >
             <PosterImage
@@ -76,7 +73,16 @@ export default function NowPlayingBanner() {
                 Now playing on <span className={styles.deviceName}>{session.deviceName ?? 'Unknown device'}</span>
               </div>
               <div className={styles.titleRow}>
-                {context && <span className={styles.context}>{context}</span>}
+                {ancestors.length > 0 && (
+                  <span className={styles.context}>
+                    {ancestors.map((a, i) => (
+                      <span key={a.id}>
+                        {i > 0 && ' › '}
+                        <Link to={`/media/${a.id}`} className={styles.contextLink}>{a.name}</Link>
+                      </span>
+                    ))}
+                  </span>
+                )}
                 {/* Per-user request (2026-08-29): show season/episode numbers alongside the
                     episode's own name -- absent for movies, which have no season/episode. */}
                 {session.season != null && session.episode != null && (
@@ -84,7 +90,7 @@ export default function NowPlayingBanner() {
                     S{String(session.season).padStart(2, '0')}E{String(session.episode).padStart(2, '0')}
                   </span>
                 )}
-                <span className={styles.title}>{session.mediaItemName}</span>
+                <Link to={`/media/${session.mediaItemId}`} className={styles.title}>{session.mediaItemName}</Link>
                 {session.userRating != null && (
                   <span className={styles.ratingBadge}>{session.userRating}</span>
                 )}
@@ -98,7 +104,7 @@ export default function NowPlayingBanner() {
                 <div className={styles.progressFill} style={{ width: `${percent}%` }} />
               </div>
             </div>
-          </Link>
+          </div>
         )
       })}
     </div>

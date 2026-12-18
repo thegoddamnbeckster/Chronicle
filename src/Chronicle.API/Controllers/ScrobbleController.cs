@@ -48,6 +48,19 @@ namespace Chronicle.API.Controllers
             return Ok(ApiResponse<UnidentifiedPlaybackResponseDto>.Ok(new UnidentifiedPlaybackResponseDto(false)));
         }
 
+        /// <summary>
+        /// The device stopped or paused: its Now Playing entry goes at once. A later scrobble from the same device brings it back.
+        /// </summary>
+        [HttpPost("stopped")]
+        public IActionResult Stopped([FromBody] PlaybackStoppedDto request)
+        {
+            var device = new string(request.DeviceName.Where(c => !char.IsControl(c)).ToArray()).Trim();
+            if (device.Length == 0)
+                return BadRequest(ApiResponse<object>.Fail("DEVICE_REQUIRED", "Supply deviceName."));
+            PlaybackStops.Record(GetUserId(), device, DateTime.UtcNow);
+            return Ok(ApiResponse<object>.Ok(new { stopped = true }));
+        }
+
         [HttpPost]
         public async Task<IActionResult> Scrobble([FromBody] ScrobbleRequestDto request)
         {

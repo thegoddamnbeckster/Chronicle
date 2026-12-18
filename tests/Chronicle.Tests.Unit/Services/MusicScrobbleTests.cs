@@ -215,6 +215,23 @@ public class MusicScrobbleTests : IDisposable
         track.Id.Should().BeGreaterThan(0);
     }
 
+    [Fact]
+    public async Task AStoppedDevice_LeavesNowPlayingAtOnce_AndTheNextReportBringsItBack()
+    {
+        await _svc.ScrobbleAsync(1, Req("Moby", "Play", "Porcelain", progress: 30, watched: 100));
+        (await _svc.GetActiveSessionsAsync(1)).Should().ContainSingle();
+
+        Chronicle.Services.Matching.PlaybackStops.Record(1, DeviceOf("Porcelain"), DateTime.UtcNow.AddMilliseconds(5));
+        (await _svc.GetActiveSessionsAsync(1)).Should().BeEmpty();
+
+        await Task.Delay(30);
+        await _svc.ScrobbleAsync(1, Req("Moby", "Play", "Porcelain", progress: 31, watched: 100));
+        (await _svc.GetActiveSessionsAsync(1)).Should().ContainSingle();
+    }
+
+    private string DeviceOf(string title) =>
+        _db.InteractionEvents.Include(e => e.MediaItem).First(e => e.MediaItem!.Name == title).DeviceName!;
+
     // ── helpers ──────────────────────────────────────────────────────────────
 
     private MediaItem Add(string name, int level, MediaItem? parent)

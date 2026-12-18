@@ -51,5 +51,28 @@ namespace Chronicle.Tests.Integration
             r.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
             (await r.Content.ReadAsStringAsync()).Should().Contain("ALBUM_REQUIRED");
         }
+
+        [Fact]
+        public async Task AStoppedDevice_DisappearsFromNowPlaying_UntilItReportsAgain()
+        {
+            var client = await SignInAsync();
+            var name = Guid.NewGuid().ToString("N");
+            object Report() => new
+            {
+                title = $"Song {name}", mediaType = "track", artistName = $"Artist {name}", albumName = $"Album {name}",
+                progressPercent = 30, watchedPercent = 100, deviceName = $"PC {name}",
+            };
+            async Task<string> NowPlayingAsync() => await (await client.GetAsync("/api/v1/scrobble/active")).Content.ReadAsStringAsync();
+
+            (await client.PostAsJsonAsync("/api/v1/scrobble", Report())).StatusCode.Should().Be(HttpStatusCode.OK);
+            (await NowPlayingAsync()).Should().Contain($"Song {name}");
+
+            (await client.PostAsJsonAsync("/api/v1/scrobble/stopped", new { deviceName = $"PC {name}" })).StatusCode.Should().Be(HttpStatusCode.OK);
+            (await NowPlayingAsync()).Should().NotContain($"Song {name}");
+
+            await Task.Delay(50);
+            await client.PostAsJsonAsync("/api/v1/scrobble", Report());
+            (await NowPlayingAsync()).Should().Contain($"Song {name}");
+        }
     }
 }

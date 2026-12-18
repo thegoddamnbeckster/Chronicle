@@ -7,7 +7,7 @@ API key. This one lives inside the player, as a MusicBee plugin, and is named af
 
 ## 1. Goals
 
-1. **Live.** Whatever MusicBee plays shows on the Now Playing card within about 20 seconds, like Kodi and Netflix, and
+1. **Live.** Whatever MusicBee plays shows on the Now Playing card within a few seconds, like Kodi and Netflix, and
    disappears about 90 seconds after playback stops.
 2. **History.** Each finished play (Last.fm's rule: half the track or 4 minutes, whichever is first) is one watched event on the right Artist > Album > Track item. The
    item is identified by **artist, album and track together**: the same song on two albums, or the same album and song names
@@ -76,13 +76,14 @@ prefix, bracket or punctuation folding).
 ### Pacing (guide: Pacing, adapted for short tracks)
 
 * The player is read **every second** (UI-thread timer; two cheap calls). The tracker keeps the last position it saw.
-* **First live report only after 20 seconds of actual playing** (accumulated play time, not position; setting 5 to 120). A
-  track skipped before that sends nothing, so skipping through an album creates no stubs. Because Chronicle creates what it
-  cannot match, this is the junk guard.
+* **First live report ("track started") after 3 seconds of actual playing** (accumulated play time, not position; setting 1 to
+  120; it was 20 s in the first design and was lowered at the owner's request so the Now Playing card follows the music). A
+  track skipped before that sends nothing, so skipping through an album creates no events and no stubs: this is the junk guard.
 * Then a **live report every 30 s** while playing. Position jumps (seeks) get no special treatment: progress is not what this
   scrobbler is about.
-* Nothing while paused. Playing again sends no opening report; the next tick carries on. A last live report on stop, track
-  change or MusicBee closing (only if the track had been reported and 15 s passed since the last).
+* **"Track ended" (stop) report** instead of a last progress report: when a track that had been announced finishes, is skipped,
+  is paused, or playback stops or MusicBee closes, the plugin calls `POST /api/v1/scrobble/stopped` with the device name only.
+  Chronicle drops that device from Now Playing at once (section 15). Playing again sends a live report on the next tick.
 * A new play of the same file (repeat-one, or the position falling back to under 10 % after having passed 50 %) is a new play.
 
 ### The two kinds of report
@@ -270,7 +271,7 @@ Checked against the code, not from memory.
    resolution cannot hit one by chance in any realistic library.
 8. **The mark is validated by the server.** `watchedPercent` allows 1 to 100; the Last.fm mark is at most 50 and at least 1 for any
    track under about 6.7 hours. The completion progress is never below the mark (test), so JSON rounding cannot put it under it.
-9. **Settings that can break the contract are clamped**: the first live report delay 5 to 120 s; there is no setting for the
+9. **Settings that can break the contract are clamped**: the first live report delay 1 to 120 s; there is no setting for the
    played rule, which is Last.fm's by design, so a typed 0 cannot mark every report watched.
 10. **Still not solved, stated in section 6 and 13.12:** compilations split by track artist; a source that spells an album
     differently is a different album; a track under 90 s played twice in a row merges; a player clock off by over 2 minutes
@@ -281,3 +282,37 @@ Checked against the code, not from memory.
 12. **Open question for the owner, not blocking the build:** whether Chronicle should ever merge albums by evidence (a MusicBrainz
     id from tags, Last.fm's album mapping). It is outside this scrobbler and would be a change to the matching rules for every
     music source.
+
+## 14. Build notes (learned while making it work)
+
+Facts found by running the plugin in MusicBee 3.7 (interface 43.58), recorded so the next plugin does not rediscover them.
+
+1. **Read the host's table with `Marshal.PtrToStructure` into a mirrored struct, never `GetDelegateForFunctionPointer`.** MusicBee's
+   entries are its own managed delegates; `GetDelegateForFunctionPointer` hands back MusicBee's original delegate, which cannot be cast
+   to the plugin's type (`InvalidCastException` at start). The struct has typed delegate fields for the calls used and `IntPtr` for the
+   rest, in the shipped order. Declare the delegates without marshalling attributes, exactly as MusicBee's own template does.
+2. **`Initialise` runs on a thread with no message loop**, so a WinForms `Timer` created there never fires (the only readings seen were
+   the ones driven by `ReceiveNotification`). The plugin uses a `System.Threading.Timer` and hands each reading to
+   `Application.OpenForms[0].BeginInvoke`, one at a time (an overlapping tick is skipped, never queued).
+3. **A new plugin is not enabled by copying the DLL.** MusicBee lists enabled plugins in `MusicBee3Settings.ini` (`<SystemPlugin>`
+   entries); the user ticks it in Preferences → Plugins. MusicBee rewrites the ini on exit, so any edit is made while it is closed.
+4. **Log from the first line of `Initialise`** (to the temp folder until MusicBee's storage path is known): a failure before the log
+   exists is otherwise invisible. The log holds states and counts only, never titles, names or keys.
+5. **Pairing order.** The panel must copy the typed address into the settings *before* handing over the new key, because storing the key
+   starts the sender and the sender needs the address.
+6. The address is used as typed, `http://` added when no scheme is given; a host that answers only on http (`chronicle.internal`) fails
+   if the user types `https://`.
+
+## 15. Changes after the first live run
+
+1. **Track started and track ended notifications (owner's request).** The card should follow the music, not lag a 90 s window.
+   *Started* is the first live report after 3 s of real play. *Ended* is a new server call, `POST /api/v1/scrobble/stopped`
+   `{deviceName}`, sent when an announced track finishes, is skipped, is paused, or playback stops. It is kept in memory only
+   (`PlaybackStops`): `GetActiveSessionsAsync` hides a device whose stop is not older than its newest event, and any later report
+   brings it back. No schema, no job. Optional for other scrobblers; documented in the plugin development guide.
+2. A skip before 3 s sends nothing at all (nothing was announced, so nothing needs ending).
+3. **Links on the Now Playing card.** Artist, album and track each link to their own page (the card's ancestors plus the item);
+   the title link is stretched over the card so a click elsewhere still opens the item. Links cannot nest, so the card is a
+   `div`. The same component serves every scrobbler, so Kodi and Netflix get the same links (show and season there).
+4. The saved delay in an existing settings file is not re-defaulted: an install made before this change keeps its 20 s until
+   the setting is changed.

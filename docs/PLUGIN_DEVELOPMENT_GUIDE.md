@@ -450,7 +450,10 @@ the address and the time left (`expiresInSeconds`), and say plainly when the dev
   seconds, a last report when playback ends or is left, nothing while it stays paused (one report of
   where it was paused is fine, and the Netflix TV app sends it). When playback resumes part-way, do not send an opening
   report.
-* "Now playing" is inferred from recent events; there is no start or stop call.
+* "Now playing" is inferred from recent events: a report is the start and the pings keep it alive. There is no start call.
+  To end it sooner than the activity window, send `POST /api/v1/scrobble/stopped` `{"deviceName": "..."}` when playback stops or
+  pauses (the device's entry disappears at once; its next scrobble brings it back). It is optional: a scrobbler that sends nothing
+  simply fades out after the window.
 * **Music.** For a track send `mediaType` `track`, `title` (the track), `artistName` and `albumName`: artist, album and title
   together identify it, filed under Artist > Album as an import files it, so the same song on two albums, or the same album
   name under two artists, are different items. An artist without an album is refused (422 `ALBUM_REQUIRED`): send nothing
