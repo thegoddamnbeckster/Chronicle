@@ -234,6 +234,8 @@ public class ScraperController : ControllerBase
             var matchYear = located?.Year ?? year;
             existing = FindByNormalizedTitle(candidates, matchTitle, matchYear)
                 ?? (fileYear.HasValue && fileYear != matchYear ? FindByNormalizedTitle(candidates, matchTitle, fileYear) : null);
+            // A name merged away earlier is an alias of the survivor: answer with the survivor, never a new copy.
+            existing ??= await FindByMergedNameAsync(movieLikeTypeIds, 1, matchTitle, matchYear, containerIds, ct);
             // A name match that carries a different film's id than the one the managing application reports is a
             // look-alike, not the film: leave it and create the right one.
             if (existing is not null && located is not null && await ConflictsWithLocatedIdsAsync(existing, located, ct))
@@ -694,6 +696,8 @@ public class ScraperController : ControllerBase
         var locatedShow = await LocateAsync(LocatorFamily.Tv, new LocatorQuery(title, year), ct);
         var item = locatedShow is null ? null : await FindItemByLocatedIdsAsync(locatedShow, showLikeTypeIds, maxHierarchyLevel: 0, ct);
         item ??= FindByNormalizedTitle(showCandidates, locatedShow?.Title ?? title, locatedShow?.Year ?? year);
+        // A name that was merged away lives on the survivor as an alias; a library that still holds the old folder name asks for it.
+        item ??= await FindByMergedNameAsync(showLikeTypeIds, 0, locatedShow?.Title ?? title, locatedShow?.Year ?? year, excludeIds: null, ct);
         if (item is not null && locatedShow is not null && await ConflictsWithLocatedIdsAsync(item, locatedShow, ct))
             item = null;
 
@@ -1400,6 +1404,32 @@ public class ScraperController : ControllerBase
     /// path itself confirms still refuses to match (could be a genuinely different film, e.g. a
     /// same-titled remake) and falls through to creating a new item, same as before.
     /// </summary>
+    /// <summary>
+    /// Finds the item a name was merged into. A merge deletes the loser and keeps its name only as a <c>MediaItemAlias</c> on the
+    /// survivor, and a Kodi library keeps asking under its folder's old name, so a lookup by main name alone mints the same
+    /// duplicate again (Teacup Teacup, 2026-12-19; the file scanner already checks aliases, this lookup did not). Same type
+    /// family and level as the lookup; a survivor with a different year is a different title, one with no year is accepted.
+    /// </summary>
+    private async Task<MediaItem?> FindByMergedNameAsync(IReadOnlyCollection<int> typeIds, int maxHierarchyLevel, string title,
+        int? year, IReadOnlyCollection<int>? excludeIds, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(title)) return null;
+        var lower = title.Trim().ToLower();
+        var matches = await _context.MediaItemAliases
+            .Where(a => a.Alias.ToLower() == lower
+                     && typeIds.Contains(a.MediaItem!.MediaTypeId)
+                     && a.MediaItem.HierarchyLevel <= maxHierarchyLevel)
+            .Select(a => a.MediaItem!)
+            .ToListAsync(ct);
+        var pool = matches.Where(m => excludeIds is null || !excludeIds.Contains(m.Id))
+            .Where(m => !year.HasValue || !m.Year.HasValue || m.Year == year)
+            .ToList();
+        var found = pool.OrderByDescending(m => m.ParentId.HasValue).ThenByDescending(m => m.MetadataJson?.Length ?? 0).FirstOrDefault();
+        if (found is not null)
+            _logger.LogInformation("scraper: '{Title}' is a merged-away name of item {ItemId}; answering with it instead of creating a duplicate", title, found.Id);
+        return found;
+    }
+
     private static MediaItem? FindByNormalizedTitle(List<MediaItem> candidates, string title, int? year = null)
     {
         var target = NormalizeTitle(title);

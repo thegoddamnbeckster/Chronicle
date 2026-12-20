@@ -158,4 +158,61 @@ public class ScraperDuplicateTests : IClassFixture<ChronicleApiFactory>
 
         CountByName(title).Should().Be(1, "repeat scrapes must be idempotent");
     }
+
+    private void SeedAlias(int itemId, string alias)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ChronicleDbContext>();
+        db.MediaItemAliases.Add(new MediaItemAlias { MediaItemId = itemId, Alias = alias, Source = "merge", CreatedAt = DateTime.UtcNow });
+        db.SaveChanges();
+    }
+
+    /// A merge keeps the loser's name only as an alias on the survivor, and a Kodi library keeps asking under its folder's
+    /// old name. Confirmed live 2026-12-19: "Teacup Teacup" was merged into "Teacup" and the next scrape minted it again.
+    [Fact]
+    public async Task ShowSearch_NameMergedAwayEarlier_ReturnsTheSurvivorInsteadOfCreatingADuplicate()
+    {
+        var types = EnsureTypes();
+        const string survivorName = "Merged Alias Show Survivor";
+        const string oldName = "Merged Alias Show Old Folder";
+        var survivor = SeedItem(types.TvTypeId, survivorName, 2024);
+        SeedAlias(survivor, oldName);
+
+        var client = await AuthClientAsync();
+        var resp = await client.GetAsync($"/api/v1/scraper/tv/search?title={Uri.EscapeDataString(oldName)}&year=2024");
+
+        resp.EnsureSuccessStatusCode();
+        (await resp.Content.ReadAsStringAsync()).Should().Contain($"\"id\":{survivor}");
+        CountByName(oldName).Should().Be(0, "no item may be created under a name that was merged away");
+    }
+
+    [Fact]
+    public async Task ShowSearch_MergedAwayNameOfADifferentYear_IsADifferentShow()
+    {
+        var types = EnsureTypes();
+        var survivor = SeedItem(types.TvTypeId, "Merged Alias Year Survivor", 1999);
+        SeedAlias(survivor, "Merged Alias Year Old");
+
+        var client = await AuthClientAsync();
+        var resp = await client.GetAsync($"/api/v1/scraper/tv/search?title={Uri.EscapeDataString("Merged Alias Year Old")}&year=2024");
+
+        resp.EnsureSuccessStatusCode();
+        (await resp.Content.ReadAsStringAsync()).Should().NotContain($"\"id\":{survivor}");
+    }
+
+    [Fact]
+    public async Task MovieSearch_NameMergedAwayEarlier_ReturnsTheSurvivorInsteadOfCreatingADuplicate()
+    {
+        var types = EnsureTypes();
+        const string oldName = "Merged Alias Movie Old Folder";
+        var survivor = SeedItem(types.MovieTypeId, "Merged Alias Movie Survivor", 2001);
+        SeedAlias(survivor, oldName);
+
+        var client = await AuthClientAsync();
+        var resp = await client.GetAsync($"/api/v1/scraper/movies/search?title={Uri.EscapeDataString(oldName)}&year=2001");
+
+        resp.EnsureSuccessStatusCode();
+        (await resp.Content.ReadAsStringAsync()).Should().Contain($"\"id\":{survivor}");
+        CountByName(oldName).Should().Be(0);
+    }
 }
