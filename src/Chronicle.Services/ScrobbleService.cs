@@ -61,9 +61,10 @@ namespace Chronicle.Services
             // their own timestamp can be pre-reset; a live scrobble ("now") is always newer.
             if (request.Timestamp is { } claimedAt)
             {
-                var resetAt = await _context.UserLibraries.AsNoTracking()
+                var stamps = await _context.UserLibraries.AsNoTracking()
                     .Where(l => l.UserId == userId && l.MediaItemId == mediaItemId)
-                    .Select(l => l.WatchResetAt).FirstOrDefaultAsync(ct);
+                    .Select(l => new { l.WatchResetAt, l.UnwatchedAt }).FirstOrDefaultAsync(ct);
+                var resetAt = Chronicle.Core.Helpers.WatchStamps.Latest(stamps?.WatchResetAt, stamps?.UnwatchedAt);
                 if (WatchResetGuard.IsAtOrBeforeReset(claimedAt, request.DeviceName, resetAt))
                     return new ScrobbleResult(new InteractionEvent
                     {
@@ -1010,7 +1011,8 @@ namespace Chronicle.Services
             var existing = await _context.UserLibraries
                 .FirstOrDefaultAsync(l => l.UserId == userId && l.MediaItemId == mediaItemId, ct);
 
-            var resetAt = existing?.WatchResetAt;
+            var resetAt = existing?.WatchClaimsCutoffAt;
+            var (watchResetAt, unwatchedAt) = (existing?.WatchResetAt, existing?.UnwatchedAt);
             var remaining = (await _context.InteractionEvents
                 .Where(e => e.UserId == userId && e.MediaItemId == mediaItemId)
                 .OrderBy(e => e.Timestamp)
@@ -1050,15 +1052,16 @@ namespace Chronicle.Services
                 await _context.SaveChangesAsync(ct);
             }
 
-            // The row was rebuilt from scratch above -- carry the reset stamp over or the next
-            // pre-reset echo would be accepted again.
+            // The row was rebuilt from scratch above -- carry the reset and unwatch stamps over or the
+            // next echo from before them would be accepted again.
             if (resetAt.HasValue)
             {
                 var rebuilt = await _context.UserLibraries
                     .FirstOrDefaultAsync(l => l.UserId == userId && l.MediaItemId == mediaItemId, ct);
                 if (rebuilt != null)
                 {
-                    rebuilt.WatchResetAt = resetAt;
+                    rebuilt.WatchResetAt = watchResetAt;
+                    rebuilt.UnwatchedAt = unwatchedAt;
                     await _context.SaveChangesAsync(ct);
                 }
             }

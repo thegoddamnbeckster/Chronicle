@@ -141,6 +141,15 @@ export async function resetWatchProgress(
   return data.data
 }
 
+// Marks a media item and everything under it watched or unwatched, for the signed-in user. Unlike a reset,
+// the play count carries on.
+export async function setWatchState(mediaItemId: number, watched: boolean): Promise<{ changed: number }> {
+  const { data } = await client.post<ApiResponse<{ changed: number }>>(
+    `/library/by-media/${mediaItemId}/watch-state`, { watched })
+  if (!data.success || !data.data) throw new Error(data.error?.message ?? 'Failed to update watch state')
+  return data.data
+}
+
 export async function clearScannerData(): Promise<{ deleted: number }> {
   const { data } = await client.post<ApiResponse<{ deleted: number }>>('/library/clear-scanner-data')
   if (!data.success || !data.data) throw new Error(data.error?.message ?? 'Failed')

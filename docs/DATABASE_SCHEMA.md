@@ -412,6 +412,8 @@ CREATE TABLE user_libraries (
     added_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     notes TEXT,
+    watch_reset_at TIMESTAMP, -- last reset: older watch claims are ignored, play count restarts
+    unwatched_at TIMESTAMP,   -- last "mark as unwatched": older watch claims are ignored, play count carries on
     is_favorite BOOLEAN NOT NULL DEFAULT 0,
     custom_fields JSON, -- User-defined fields
     

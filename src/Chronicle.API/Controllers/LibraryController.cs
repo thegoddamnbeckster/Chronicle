@@ -416,6 +416,26 @@ namespace Chronicle.API.Controllers
             return Ok(ApiResponse<object>.Ok(new { reset = count }));
         }
 
+        /// <summary>Marks an item and everything under it watched or unwatched, for the signed-in user only.</summary>
+        [HttpPost("by-media/{mediaItemId:int}/watch-state")]
+        public async Task<IActionResult> SetWatchState(
+            int mediaItemId, [FromBody] SetWatchStateRequestDto request, CancellationToken ct)
+        {
+            try
+            {
+                var count = await _libraryService.SetWatchStateAsync(GetUserId(), mediaItemId, request.Watched, ct);
+                return Ok(ApiResponse<object>.Ok(new { changed = count }));
+            }
+            catch (MediaNotFoundException ex)
+            {
+                return NotFound(ApiResponse<object>.Fail("MEDIA_NOT_FOUND", ex.Message));
+            }
+            catch (NotTrackableMediaException ex)
+            {
+                return BadRequest(ApiResponse<object>.Fail("NOT_TRACKABLE", ex.Message));
+            }
+        }
+
         [HttpDelete("{id:int}")]
         public async Task<IActionResult> Remove(int id)
         {

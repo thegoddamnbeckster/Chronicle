@@ -1,5 +1,7 @@
 namespace Chronicle.Core.Models
 {
+    using Chronicle.Core.Helpers;
+
     public enum LibraryStatus
     {
         Unwatched,
@@ -71,6 +73,15 @@ namespace Chronicle.Core.Models
         /// playcount when its lastplayed predates this instant. Null means never reset.
         /// </summary>
         public DateTime? WatchResetAt { get; set; }
+
+        /// <summary>
+        /// When the user last marked this item unwatched (or an ancestor of it). Holds back older watch claims exactly as
+        /// <see cref="WatchResetAt"/> does, but the play count carries on: only a reset starts that over.
+        /// </summary>
+        public DateTime? UnwatchedAt { get; set; }
+
+        /// <summary>Watch claims at or before this instant are stale echoes: the later of the reset and the unwatch.</summary>
+        public DateTime? WatchClaimsCutoffAt => WatchStamps.Latest(WatchResetAt, UnwatchedAt);
 
         // Navigation
         public User? User { get; set; }

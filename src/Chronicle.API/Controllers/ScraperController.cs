@@ -1699,7 +1699,7 @@ public class ScraperController : ControllerBase
             ResumeUpdatedAt:       lib?.ResumeUpdatedAt,
             IsWatched:             lib?.Status == LibraryStatus.Completed,
             LastWatchedAt:         lib?.CompletedAt,
-            WatchResetAt:          lib?.WatchResetAt
+            WatchResetAt:          lib?.WatchClaimsCutoffAt
         );
     }
 
@@ -1760,7 +1760,7 @@ public class ScraperController : ControllerBase
             IsWatched:             lib?.Status == LibraryStatus.Completed,
             LastWatchedAt:         lib?.CompletedAt,
             MediaItemId:           item.Id,
-            WatchResetAt:          lib?.WatchResetAt
+            WatchResetAt:          lib?.WatchClaimsCutoffAt
         );
     }
 

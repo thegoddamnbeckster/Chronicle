@@ -213,7 +213,7 @@ public sealed partial class GameLibraryImporter
         if (!forward) return false;
 
         // A play at or before the user's own reset is history they cleared.
-        if (lib.WatchResetAt is { } reset && want == LibraryStatus.Watching && (lastPlayed is null || lastPlayed <= reset))
+        if (lib.WatchClaimsCutoffAt is { } reset && want == LibraryStatus.Watching && (lastPlayed is null || lastPlayed <= reset))
             return false;
 
         lib.Status    = want;
@@ -233,9 +233,10 @@ public sealed partial class GameLibraryImporter
         if (entry.IsWishlist || lastPlayed is null) return 0;
         var ts = lastPlayed.Value;
 
-        var resetAt = await db.UserLibraries.AsNoTracking()
+        var stamps = await db.UserLibraries.AsNoTracking()
             .Where(l => l.UserId == userId && l.MediaItemId == itemId)
-            .Select(l => l.WatchResetAt).FirstOrDefaultAsync(ct);
+            .Select(l => new { l.WatchResetAt, l.UnwatchedAt }).FirstOrDefaultAsync(ct);
+        var resetAt = Chronicle.Core.Helpers.WatchStamps.Latest(stamps?.WatchResetAt, stamps?.UnwatchedAt);
         if (resetAt is { } r && ts <= r) return 0;
 
         var newest = await db.InteractionEvents

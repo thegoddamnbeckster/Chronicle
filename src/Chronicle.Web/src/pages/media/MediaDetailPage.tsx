@@ -6,8 +6,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useCanDeleteMedia } from '@/hooks/useCanDeleteMedia'
 import { getMedia, getMediaChildren, getMediaOwnership, getMediaPeople, refreshMedia, deleteMedia, changeMediaType, unparentFromCollection, reparentToCollection, unparentFromSeries, reparentToSeries, getCollections, clearAllMediaOverrides, setMediaOverride, clearMediaOverride, resetOverridesForSubtree, searchMedia } from '@/api/media'
 import { getMediaTypes } from '@/api/media'
-import { childrenLabel as childrenLabelFor, statusLabel } from '@/utils/typeWording'
-import { getLibraryEntryForMedia, getLibraryEntriesForMediaIds, getLibrarySectionIds, addToLibrary, updateLibraryEntry, resetWatchProgress } from '@/api/library'
+import { childrenLabel as childrenLabelFor, markLabels, statusLabel } from '@/utils/typeWording'
+import { getLibraryEntryForMedia, getLibraryEntriesForMediaIds, getLibrarySectionIds, addToLibrary, updateLibraryEntry, resetWatchProgress, setWatchState } from '@/api/library'
 import { posterProgressPercent } from '@/utils/posterProgress'
 import { ownershipSummary, ownershipTitle } from '@/utils/ownership'
 import { sortChildItems } from '@/utils/childOrder'
@@ -186,6 +186,24 @@ export default function MediaDetailPage({ embeddedId }: { embeddedId?: number } 
       qc.invalidateQueries({ queryKey: ['library'] })
     },
   })
+
+  // ── Mark as watched / unwatched ──────────────────────────────────────────
+  // This item and everything under it, for the signed-in user. An item with children asks first.
+  const [watchStateConfirm, setWatchStateConfirm] = useState<boolean | null>(null)
+  const watchStateMut = useMutation({
+    mutationFn: (watched: boolean) => setWatchState(mediaId, watched),
+    onSuccess: () => {
+      setWatchStateConfirm(null)
+      qc.invalidateQueries({ queryKey: ['library'] })
+      // The "N of M watched" line on child cards, here and on the parent's page, comes with the media itself.
+      qc.invalidateQueries({ queryKey: ['media'] })
+    },
+  })
+  const { reset: resetWatchStateMut } = watchStateMut
+  useEffect(() => {
+    resetWatchStateMut()
+    setWatchStateConfirm(null)
+  }, [mediaId, resetWatchStateMut])
 
   const refreshMut = useMutation({
     mutationFn: () => refreshMedia(mediaId),
@@ -895,6 +913,40 @@ export default function MediaDetailPage({ embeddedId }: { embeddedId?: number } 
               >
                 {unmergeOpen ? 'Cancel' : `Unmerge… (${item.mergeHistory.length})`}
               </button>
+            )}
+            {(() => {
+              const labels = markLabels(currentMediaType?.interactionVerb)
+              const ask = (watched: boolean) =>
+                children.length > 0 ? setWatchStateConfirm(watched) : watchStateMut.mutate(watched)
+              const scope = children.length > 0 ? ' and everything under it' : ''
+              return watchStateConfirm === null ? (
+                <>
+                  <button className={styles.changeTypeBtn} disabled={watchStateMut.isPending}
+                    onClick={() => ask(true)} title={`${labels.done}: this item${scope}`}>
+                    {labels.done}
+                  </button>
+                  <button className={styles.changeTypeBtn} disabled={watchStateMut.isPending}
+                    onClick={() => ask(false)} title={`${labels.undone}: this item${scope}. Play counts are kept.`}>
+                    {labels.undone}
+                  </button>
+                </>
+              ) : (
+                <div className={styles.confirmStrip}>
+                  <span className={styles.confirmStripText}>
+                    {watchStateConfirm ? labels.done : labels.undone}: <strong>{item.name}</strong> and everything under it?
+                  </span>
+                  <button className={styles.confirmStripCancel} onClick={() => setWatchStateConfirm(null)}>
+                    Cancel
+                  </button>
+                  <button className={styles.confirmStripOk} disabled={watchStateMut.isPending}
+                    onClick={() => watchStateMut.mutate(watchStateConfirm)}>
+                    {watchStateMut.isPending ? 'Saving…' : 'Confirm'}
+                  </button>
+                </div>
+              )
+            })()}
+            {watchStateMut.isError && (
+              <span className={styles.refreshError}>{`Update failed: ${(watchStateMut.error as Error).message}`}</span>
             )}
             {/* A show/season usually has no library entry of its own -- only its episodes do --
                 so children alone must be enough to offer the reset (it cascades to them). */}

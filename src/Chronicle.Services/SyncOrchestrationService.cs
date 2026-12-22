@@ -934,9 +934,10 @@ public class SyncOrchestrationService : ISyncOrchestrationService
 
         // A watch dated at or before the user's own reset of this item is history they explicitly
         // cleared -- re-importing it (a periodic Trakt/SIMKL sync) would resurrect it.
-        var resetAt = await db.UserLibraries.AsNoTracking()
+        var stamps = await db.UserLibraries.AsNoTracking()
             .Where(l => l.UserId == userId && l.MediaItemId == mediaItemId)
-            .Select(l => l.WatchResetAt).FirstOrDefaultAsync(ct);
+            .Select(l => new { l.WatchResetAt, l.UnwatchedAt }).FirstOrDefaultAsync(ct);
+        var resetAt = Chronicle.Core.Helpers.WatchStamps.Latest(stamps?.WatchResetAt, stamps?.UnwatchedAt);
         if (WatchResetGuard.IsAtOrBeforeReset(ts, null, resetAt)) return 0;
 
         // The same play of a track may already be here from a player's own scrobbler (or another import): their times agree to

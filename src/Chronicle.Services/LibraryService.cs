@@ -482,6 +482,79 @@ namespace Chronicle.Services
             return entries.Count;
         }
 
+        /// <summary>
+        /// Marks a media item and everything under it watched (Completed) or unwatched, for one user. Watch history is
+        /// left alone either way. Returns the number of rows changed.
+        /// </summary>
+        public async Task<int> SetWatchStateAsync(int userId, int mediaItemId, bool watched, CancellationToken ct = default)
+        {
+            var isTrackable = await _context.MediaItems
+                .Where(m => m.Id == mediaItemId)
+                .Select(m => (bool?)m.MediaType!.IsTrackable)
+                .FirstOrDefaultAsync(ct);
+            if (isTrackable is null) throw new MediaNotFoundException(mediaItemId);
+            if (isTrackable == false) throw new NotTrackableMediaException(mediaItemId);
+
+            var descendantIds = await GetAllDescendantIdsAsync([mediaItemId], ct);
+            var treeIds = descendantIds.Append(mediaItemId).ToList();
+
+            var entries = await _context.UserLibraries
+                .Where(l => l.UserId == userId && treeIds.Contains(l.MediaItemId))
+                .ToListAsync(ct);
+            var now = DateTime.UtcNow;
+
+            // Watched: every item gets a row. Unwatched: only items with nothing beneath them need one made, to hold the
+            // stamp that stops a device's old play count marking them watched again.
+            var needRow = treeIds.Except(entries.Select(e => e.MediaItemId)).ToList();
+            if (!watched && needRow.Count > 0)
+            {
+                var parentIds = await _context.MediaItems
+                    .Where(m => m.ParentId != null && treeIds.Contains(m.ParentId.Value))
+                    .Select(m => m.ParentId!.Value).Distinct().ToListAsync(ct);
+                needRow = needRow.Where(id => id == mediaItemId || !parentIds.Contains(id)).ToList();
+            }
+            foreach (var id in needRow)
+            {
+                var created = new UserLibrary
+                {
+                    UserId = userId, MediaItemId = id, Status = LibraryStatus.Unwatched, AddedAt = now, UpdatedAt = now,
+                };
+                _context.UserLibraries.Add(created);
+                entries.Add(created);
+            }
+
+            var changed = 0;
+            foreach (var entry in entries)
+            {
+                if (watched)
+                {
+                    // Already finished with nothing in progress: leave it, so its watched date stays the real one.
+                    if (entry.Status == LibraryStatus.Completed && entry.ResumePositionPercent is null) continue;
+                    entry.Status = LibraryStatus.Completed;
+                    entry.StartedAt ??= now;
+                    // Newer than anything a device holds, so its next sync takes Chronicle's word.
+                    entry.CompletedAt = now;
+                    entry.UnwatchedAt = null;
+                }
+                else
+                {
+                    entry.Status = LibraryStatus.Unwatched;
+                    entry.StartedAt = null;
+                    entry.CompletedAt = null;
+                    entry.UnwatchedAt = now;
+                }
+                entry.ResumePositionPercent = null;
+                entry.ResumeUpdatedAt = null;
+                entry.LastKnownProgressPercent = null;
+                entry.LastKnownProgressAt = null;
+                entry.UpdatedAt = now;
+                changed++;
+            }
+
+            await _context.SaveChangesAsync(ct);
+            return changed;
+        }
+
         public async Task RemoveAsync(int userId, int entryId)
         {
             var entry = await _context.UserLibraries

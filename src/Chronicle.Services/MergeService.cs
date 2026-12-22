@@ -274,6 +274,9 @@ public class MergeService(
                     winnerLib.UserRating  ??= lib.UserRating;
                     winnerLib.UpdatedAt = DateTime.UtcNow;
                 }
+                // A reset or unwatch of either copy still holds back the watches it cleared.
+                winnerLib.WatchResetAt = Chronicle.Core.Helpers.WatchStamps.Latest(winnerLib.WatchResetAt, lib.WatchResetAt);
+                winnerLib.UnwatchedAt = Chronicle.Core.Helpers.WatchStamps.Latest(winnerLib.UnwatchedAt, lib.UnwatchedAt);
                 dbContext.UserLibraries.Remove(lib);
             }
             else lib.MediaItemId = winnerId;

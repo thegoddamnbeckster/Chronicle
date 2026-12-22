@@ -50,6 +50,12 @@ namespace Chronicle.Services
         /// </summary>
         Task<int> ResetWatchProgressAsync(int actingUserId, int mediaItemId, bool applyToAllUsers, CancellationToken ct = default);
 
+        /// <summary>
+        /// Marks a media item and every descendant watched or unwatched for one user, leaving watch history alone.
+        /// Returns the number of UserLibrary rows changed.
+        /// </summary>
+        Task<int> SetWatchStateAsync(int userId, int mediaItemId, bool watched, CancellationToken ct = default);
+
         Task RemoveAsync(int userId, int entryId);
         /// <summary>
         /// Removes all library entries for the specified user and deletes any MediaItems

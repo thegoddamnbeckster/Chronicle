@@ -525,4 +525,74 @@ public class LibraryServiceTests
         Assert.All(await db.UserLibraries.Where(l => l.MediaItemId == item.Id).ToListAsync(),
             l => Assert.Equal(LibraryStatus.Unwatched, l.Status));
     }
+
+    // ── SetWatchStateAsync ────────────────────────────────────────────────────
+
+    private static async Task<(ChronicleDbContext Db, MediaItem Show, MediaItem Season, MediaItem Episode)> MakeShowAsync()
+    {
+        var db = MakeDb();
+        var mt = new MediaType { Name = "tv", HierarchyLevels = 3, CreatedAt = DateTime.UtcNow };
+        db.MediaTypes.Add(mt);
+        await db.SaveChangesAsync();
+        var show = new MediaItem { Name = "Show", MediaTypeId = mt.Id };
+        db.MediaItems.Add(show);
+        await db.SaveChangesAsync();
+        var season = new MediaItem { Name = "Season 1", MediaTypeId = mt.Id, ParentId = show.Id, HierarchyLevel = 1 };
+        db.MediaItems.Add(season);
+        await db.SaveChangesAsync();
+        var episode = new MediaItem { Name = "Pilot", MediaTypeId = mt.Id, ParentId = season.Id, HierarchyLevel = 2 };
+        db.MediaItems.Add(episode);
+        await db.SaveChangesAsync();
+        return (db, show, season, episode);
+    }
+
+    private static LibraryService MakeService(ChronicleDbContext db) =>
+        new(db, Microsoft.Extensions.Logging.Abstractions.NullLogger<LibraryService>.Instance);
+
+    [Fact]
+    public async Task SetWatchStateAsync_Watched_CompletesTheItemAndEverythingUnderIt_ButNothingAbove()
+    {
+        var (db, show, season, episode) = await MakeShowAsync();
+
+        var changed = await MakeService(db).SetWatchStateAsync(1, season.Id, watched: true);
+
+        Assert.Equal(2, changed);
+        var rows = await db.UserLibraries.ToListAsync();
+        Assert.All(rows, r => Assert.Equal(LibraryStatus.Completed, r.Status));
+        Assert.All(rows, r => Assert.NotNull(r.CompletedAt));
+        Assert.Equal(new[] { season.Id, episode.Id }, rows.Select(r => r.MediaItemId).Order().ToArray());
+        Assert.DoesNotContain(rows, r => r.MediaItemId == show.Id);
+    }
+
+    [Fact]
+    public async Task SetWatchStateAsync_Watched_KeepsTheDateOfAnItemAlreadyWatched()
+    {
+        var (db, _, _, episode) = await MakeShowAsync();
+        var seen = new DateTime(2020, 1, 1);
+        db.UserLibraries.Add(new UserLibrary { UserId = 1, MediaItemId = episode.Id, Status = LibraryStatus.Completed, CompletedAt = seen });
+        await db.SaveChangesAsync();
+
+        await MakeService(db).SetWatchStateAsync(1, episode.Id, watched: true);
+
+        Assert.Equal(seen, (await db.UserLibraries.SingleAsync()).CompletedAt);
+    }
+
+    [Fact]
+    public async Task SetWatchStateAsync_Unwatched_HoldsBackOldClaimsWithoutRestartingThePlayCount()
+    {
+        var (db, show, _, episode) = await MakeShowAsync();
+        db.UserLibraries.Add(new UserLibrary { UserId = 1, MediaItemId = episode.Id, Status = LibraryStatus.Completed, CompletedAt = DateTime.UtcNow });
+        db.UserLibraries.Add(new UserLibrary { UserId = 2, MediaItemId = episode.Id, Status = LibraryStatus.Completed });
+        await db.SaveChangesAsync();
+
+        await MakeService(db).SetWatchStateAsync(1, show.Id, watched: false);
+
+        var mine = await db.UserLibraries.SingleAsync(l => l.UserId == 1 && l.MediaItemId == episode.Id);
+        Assert.Equal(LibraryStatus.Unwatched, mine.Status);
+        Assert.Null(mine.CompletedAt);
+        Assert.Null(mine.WatchResetAt);
+        Assert.Equal(mine.UnwatchedAt, mine.WatchClaimsCutoffAt);
+        Assert.NotNull(mine.UnwatchedAt);
+        Assert.Equal(LibraryStatus.Completed, (await db.UserLibraries.SingleAsync(l => l.UserId == 2)).Status);
+    }
 }

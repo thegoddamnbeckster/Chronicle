@@ -282,6 +282,8 @@ namespace Chronicle.API.DTOs
 
     public record ResetWatchProgressRequestDto(bool ApplyToAllUsers = false);
 
+    public record SetWatchStateRequestDto(bool Watched);
+
     /// <summary>A media type as offered in pickers and used to word the interface for it (the action verb and the
     /// names of its hierarchy levels come from the type, never from its name).</summary>
     public record MediaTypeDto(int Id, string Name, string DisplayName, int HierarchyLevels,

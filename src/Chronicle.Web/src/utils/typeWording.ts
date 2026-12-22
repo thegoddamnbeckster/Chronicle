@@ -47,6 +47,13 @@ export function activityLabel(finished: boolean, verb: string | undefined): stri
   return v.charAt(0).toUpperCase() + v.slice(1)
 }
 
+/** The "Mark as ..." buttons for one type: "Mark as Watched" / "Mark as Unwatched", "... Listened" / "... Unlistened". */
+export function markLabels(verb: string | undefined): { done: string; undone: string } {
+  const v = (verb ?? 'watched').toLowerCase()
+  const done = v.charAt(0).toUpperCase() + v.slice(1)
+  return { done: `Mark as ${done}`, undone: `Mark as ${KNOWN_VERBS[v]?.not ?? `Not ${done}`}` }
+}
+
 /** A status worded for views that mix every type (filters, settings, dashboards): no action word at all. */
 export function neutralStatusLabel(status: LibraryStatus | string): string {
   switch (status) {

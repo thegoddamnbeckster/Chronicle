@@ -350,6 +350,37 @@ describe('MediaDetailPage', () => {
     expect(screen.queryByRole('button', { name: 'Reset Watch Progress' })).not.toBeInTheDocument()
   })
 
+  it('marks a single item watched or unwatched straight away', async () => {
+    const user = userEvent.setup()
+    vi.mocked(libraryApi.setWatchState).mockResolvedValue({ changed: 1 })
+    renderMediaDetailPage()
+    await screen.findByRole('heading', { name: 'Test Movie' })
+
+    await user.click(screen.getByRole('button', { name: 'Mark as Watched' }))
+    await user.click(screen.getByRole('button', { name: 'Mark as Unwatched' }))
+
+    expect(vi.mocked(libraryApi.setWatchState).mock.calls).toEqual([[MEDIA_ID, true], [MEDIA_ID, false]])
+  })
+
+  it('asks before marking an item with children, in the wording of its type', async () => {
+    const user = userEvent.setup()
+    vi.mocked(libraryApi.setWatchState).mockResolvedValue({ changed: 3 })
+    mockedGetMedia.mockResolvedValue(makeItem({ mediaTypeId: 79, hierarchyLevel: 0, ancestors: [] }))
+    mockedGetMediaTypes.mockResolvedValue([
+      { id: 79, name: 'comics', displayName: 'Comics', hierarchyLevels: 3, interactionVerb: 'read', hierarchyLabels: ['Series', 'Volume', 'Issue'] },
+    ])
+    mockedGetMediaChildren.mockResolvedValue([makeItem({ id: 5, name: 'Volume One', mediaTypeId: 79, hierarchyLevel: 1, parentId: MEDIA_ID })])
+    renderMediaDetailPage()
+    await screen.findByRole('heading', { name: 'Test Movie' })
+    await screen.findByText(/Volumes/)
+
+    await user.click(await screen.findByRole('button', { name: 'Mark as Unread' }))
+    expect(libraryApi.setWatchState).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Confirm' }))
+
+    expect(libraryApi.setWatchState).toHaveBeenCalledWith(MEDIA_ID, false)
+  })
+
   it('words the library buttons from the type action word, not from what the type is called', async () => {
     const user = userEvent.setup()
     mockedGetMedia.mockResolvedValue(makeItem({ mediaTypeId: 77, mediaTypeName: 'Podcast Things', mediaTypeInternalName: 'podcast-things' }))
