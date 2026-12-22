@@ -555,6 +555,27 @@ namespace Chronicle.Services
             return changed;
         }
 
+        public async Task<WatchState> GetWatchStateAsync(int userId, int mediaItemId, CancellationToken ct = default)
+        {
+            var descendantIds = await GetAllDescendantIdsAsync([mediaItemId], ct);
+            // Judged by what has nothing beneath it (episodes, tracks, films), as the "N of M watched" lines are: a
+            // season's own row says nothing about its episodes. An item with nothing beneath it is judged by itself.
+            var parentIds = (await _context.MediaItems
+                .Where(m => m.ParentId != null && descendantIds.Contains(m.ParentId.Value))
+                .Select(m => m.ParentId!.Value).Distinct().ToListAsync(ct)).ToHashSet();
+            var leafIds = descendantIds.Count == 0 ? [mediaItemId] : descendantIds.Where(id => !parentIds.Contains(id)).ToList();
+
+            var statuses = await _context.UserLibraries
+                .Where(l => l.UserId == userId && leafIds.Contains(l.MediaItemId))
+                .Select(l => l.Status)
+                .ToListAsync(ct);
+
+            // No row means never tracked, which is unwatched.
+            return new WatchState(
+                AllWatched: statuses.Count(s => s == LibraryStatus.Completed) == leafIds.Count,
+                AllUnwatched: statuses.All(s => s == LibraryStatus.Unwatched));
+        }
+
         public async Task RemoveAsync(int userId, int entryId)
         {
             var entry = await _context.UserLibraries

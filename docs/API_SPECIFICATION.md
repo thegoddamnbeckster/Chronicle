@@ -617,6 +617,9 @@ Content-Type: application/json
 Applies to the item and everything under it, for the signed-in user only. Returns `{ "changed": n }`. Watch history and play
 counts are left alone. `404 MEDIA_NOT_FOUND` for an unknown item, `400 NOT_TRACKABLE` for a type that is not tracked.
 
+`GET` on the same address returns `{ "allWatched": bool, "allUnwatched": bool }`, judged by the items with nothing beneath them (the
+item itself if it has none). The detail page greys out the matching button.
+
 - `watched: true` sets `Completed` and clears resume progress; an item already finished keeps its watched date.
 - `watched: false` sets `Unwatched` and stamps `UnwatchedAt`, so older watch claims (Kodi, Trakt, SIMKL) are ignored and Kodi
   clears its own mark on its next sync. A reset (`reset-watch-progress`) also restarts the play count.

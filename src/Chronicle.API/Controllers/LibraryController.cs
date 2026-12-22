@@ -416,6 +416,11 @@ namespace Chronicle.API.Controllers
             return Ok(ApiResponse<object>.Ok(new { reset = count }));
         }
 
+        /// <summary>Whether the signed-in user has watched, or not watched, everything beneath an item.</summary>
+        [HttpGet("by-media/{mediaItemId:int}/watch-state")]
+        public async Task<IActionResult> GetWatchState(int mediaItemId, CancellationToken ct) =>
+            Ok(ApiResponse<WatchState>.Ok(await _libraryService.GetWatchStateAsync(GetUserId(), mediaItemId, ct)));
+
         /// <summary>Marks an item and everything under it watched or unwatched, for the signed-in user only.</summary>
         [HttpPost("by-media/{mediaItemId:int}/watch-state")]
         public async Task<IActionResult> SetWatchState(

@@ -7,7 +7,7 @@ import { useCanDeleteMedia } from '@/hooks/useCanDeleteMedia'
 import { getMedia, getMediaChildren, getMediaOwnership, getMediaPeople, refreshMedia, deleteMedia, changeMediaType, unparentFromCollection, reparentToCollection, unparentFromSeries, reparentToSeries, getCollections, clearAllMediaOverrides, setMediaOverride, clearMediaOverride, resetOverridesForSubtree, searchMedia } from '@/api/media'
 import { getMediaTypes } from '@/api/media'
 import { childrenLabel as childrenLabelFor, markLabels, statusLabel } from '@/utils/typeWording'
-import { getLibraryEntryForMedia, getLibraryEntriesForMediaIds, getLibrarySectionIds, addToLibrary, updateLibraryEntry, resetWatchProgress, setWatchState } from '@/api/library'
+import { getLibraryEntryForMedia, getLibraryEntriesForMediaIds, getLibrarySectionIds, addToLibrary, updateLibraryEntry, resetWatchProgress, setWatchState, getWatchState } from '@/api/library'
 import { posterProgressPercent } from '@/utils/posterProgress'
 import { ownershipSummary, ownershipTitle } from '@/utils/ownership'
 import { sortChildItems } from '@/utils/childOrder'
@@ -190,6 +190,12 @@ export default function MediaDetailPage({ embeddedId }: { embeddedId?: number } 
   // ── Mark as watched / unwatched ──────────────────────────────────────────
   // This item and everything under it, for the signed-in user. An item with children asks first.
   const [watchStateConfirm, setWatchStateConfirm] = useState<boolean | null>(null)
+  // Under the 'library' key, so a status change, reset or mark on this page re-reads it.
+  const { data: watchState } = useQuery({
+    queryKey: ['library', 'watch-state', mediaId],
+    queryFn: async () => (await getWatchState(mediaId)) ?? null,
+    enabled: !isNaN(mediaId),
+  })
   const watchStateMut = useMutation({
     mutationFn: (watched: boolean) => setWatchState(mediaId, watched),
     onSuccess: () => {
@@ -921,11 +927,11 @@ export default function MediaDetailPage({ embeddedId }: { embeddedId?: number } 
               const scope = children.length > 0 ? ' and everything under it' : ''
               return watchStateConfirm === null ? (
                 <>
-                  <button className={styles.changeTypeBtn} disabled={watchStateMut.isPending}
+                  <button className={styles.changeTypeBtn} disabled={watchStateMut.isPending || watchState?.allWatched}
                     onClick={() => ask(true)} title={`${labels.done}: this item${scope}`}>
                     {labels.done}
                   </button>
-                  <button className={styles.changeTypeBtn} disabled={watchStateMut.isPending}
+                  <button className={styles.changeTypeBtn} disabled={watchStateMut.isPending || watchState?.allUnwatched}
                     onClick={() => ask(false)} title={`${labels.undone}: this item${scope}. Play counts are kept.`}>
                     {labels.undone}
                   </button>

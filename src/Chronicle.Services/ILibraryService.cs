@@ -12,6 +12,8 @@ namespace Chronicle.Services
 
     public record LibrarySection(int MediaTypeId, string Name, int Count);
 
+    public record WatchState(bool AllWatched, bool AllUnwatched);
+
     public interface ILibraryService
     {
         Task<UserLibrary> AddAsync(int userId, AddToLibraryRequest request, CancellationToken ct = default);
@@ -55,6 +57,9 @@ namespace Chronicle.Services
         /// Returns the number of UserLibrary rows changed.
         /// </summary>
         Task<int> SetWatchStateAsync(int userId, int mediaItemId, bool watched, CancellationToken ct = default);
+
+        /// <summary>Whether everything beneath an item (or the item itself, if nothing is) is watched, or unwatched.</summary>
+        Task<WatchState> GetWatchStateAsync(int userId, int mediaItemId, CancellationToken ct = default);
 
         Task RemoveAsync(int userId, int entryId);
         /// <summary>

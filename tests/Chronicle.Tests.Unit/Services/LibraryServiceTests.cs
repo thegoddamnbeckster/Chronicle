@@ -595,4 +595,22 @@ public class LibraryServiceTests
         Assert.NotNull(mine.UnwatchedAt);
         Assert.Equal(LibraryStatus.Completed, (await db.UserLibraries.SingleAsync(l => l.UserId == 2)).Status);
     }
+
+    [Fact]
+    public async Task GetWatchStateAsync_IsJudgedByWhatHasNothingBeneathIt()
+    {
+        var (db, show, season, episode) = await MakeShowAsync();
+        var svc = MakeService(db);
+
+        Assert.Equal(new WatchState(false, true), await svc.GetWatchStateAsync(1, show.Id));
+
+        // Only the episode is watched: the season and show have no rows of their own, and need none.
+        db.UserLibraries.Add(new UserLibrary { UserId = 1, MediaItemId = episode.Id, Status = LibraryStatus.Completed });
+        await db.SaveChangesAsync();
+
+        Assert.Equal(new WatchState(true, false), await svc.GetWatchStateAsync(1, show.Id));
+        Assert.Equal(new WatchState(true, false), await svc.GetWatchStateAsync(1, season.Id));
+        Assert.Equal(new WatchState(true, false), await svc.GetWatchStateAsync(1, episode.Id));
+        Assert.Equal(new WatchState(false, true), await svc.GetWatchStateAsync(2, show.Id));
+    }
 }

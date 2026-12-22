@@ -150,6 +150,13 @@ export async function setWatchState(mediaItemId: number, watched: boolean): Prom
   return data.data
 }
 
+// Whether everything beneath an item (the item itself, if nothing is) is already watched, or already unwatched.
+export async function getWatchState(mediaItemId: number): Promise<{ allWatched: boolean; allUnwatched: boolean }> {
+  const { data } = await client.get<ApiResponse<{ allWatched: boolean; allUnwatched: boolean }>>(
+    `/library/by-media/${mediaItemId}/watch-state`)
+  return data.data ?? { allWatched: false, allUnwatched: false }
+}
+
 export async function clearScannerData(): Promise<{ deleted: number }> {
   const { data } = await client.post<ApiResponse<{ deleted: number }>>('/library/clear-scanner-data')
   if (!data.success || !data.data) throw new Error(data.error?.message ?? 'Failed')

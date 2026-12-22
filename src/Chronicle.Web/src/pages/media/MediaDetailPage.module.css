@@ -1489,9 +1489,14 @@ a.navBtn:hover { color: var(--text-primary); border-color: var(--accent); }
   margin-right: 6px;
 }
 
-.changeTypeBtn:hover {
+.changeTypeBtn:hover:not(:disabled) {
   border-color: var(--text-muted);
   color: var(--text);
+}
+
+.changeTypeBtn:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 .changeTypeOverlay {

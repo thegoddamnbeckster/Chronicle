@@ -362,6 +362,15 @@ describe('MediaDetailPage', () => {
     expect(vi.mocked(libraryApi.setWatchState).mock.calls).toEqual([[MEDIA_ID, true], [MEDIA_ID, false]])
   })
 
+  it('disables the button for the state everything is already in', async () => {
+    vi.mocked(libraryApi.getWatchState).mockResolvedValue({ allWatched: true, allUnwatched: false })
+    renderMediaDetailPage()
+    await screen.findByRole('heading', { name: 'Test Movie' })
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Mark as Watched' })).toBeDisabled())
+    expect(screen.getByRole('button', { name: 'Mark as Unwatched' })).toBeEnabled()
+  })
+
   it('asks before marking an item with children, in the wording of its type', async () => {
     const user = userEvent.setup()
     vi.mocked(libraryApi.setWatchState).mockResolvedValue({ changed: 3 })
