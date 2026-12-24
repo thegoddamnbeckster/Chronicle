@@ -47,7 +47,10 @@ public sealed class ProviderRecordStore(ChronicleDbContext db)
     public async Task<bool> UpsertHeldAsync(string pluginId, Rec record, int? ownerUserId, CancellationToken ct)
     {
         var now = DateTime.UtcNow;
-        var row = await db.ProviderRecords.FirstOrDefaultAsync(r => r.PluginId == pluginId && r.Key == record.Key, ct).ConfigureAwait(false);
+        // Looked for among the unsaved rows too: one result can name a record twice, and a second row for the same key breaks the
+        // unique index, which loses the whole item's save.
+        var row = db.ProviderRecords.Local.FirstOrDefault(r => r.PluginId == pluginId && r.Key == record.Key)
+            ?? await db.ProviderRecords.FirstOrDefaultAsync(r => r.PluginId == pluginId && r.Key == record.Key, ct).ConfigureAwait(false);
         if (row is null)
         {
             row = new Row { PluginId = pluginId, Key = record.Key, RequestedAt = now };
@@ -69,8 +72,8 @@ public sealed class ProviderRecordStore(ChronicleDbContext db)
         row.FetchedAt = now;
 
         var hash = HashOf(record.RawJson);
-        string? latest = null;
-        if (row.Id != 0)
+        var latest = row.Versions.LastOrDefault(v => db.Entry(v).State == EntityState.Added)?.ContentHash;
+        if (latest is null && db.Entry(row).State != EntityState.Added)
             latest = await db.ProviderRecordVersions.Where(v => v.RecordId == row.Id)
                 .OrderByDescending(v => v.FetchedAt).ThenByDescending(v => v.Id).Select(v => v.ContentHash).FirstOrDefaultAsync(ct).ConfigureAwait(false);
 
@@ -96,6 +99,8 @@ public sealed class ProviderRecordStore(ChronicleDbContext db)
         var keys = wanted.Select(r => r.Key).ToList();
         var existing = (await db.ProviderRecords.Where(r => r.PluginId == pluginId && keys.Contains(r.Key)).ToListAsync(ct).ConfigureAwait(false))
             .ToDictionary(r => r.Key, StringComparer.Ordinal);
+        foreach (var unsaved in db.ProviderRecords.Local.Where(r => r.PluginId == pluginId && keys.Contains(r.Key)))
+            existing.TryAdd(unsaved.Key, unsaved);
         var now = DateTime.UtcNow;
         var queued = 0;
 

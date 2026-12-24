@@ -27,6 +27,23 @@ public class ProviderRecordStoreTests
         new(key, kind, json) { SubjectKey = subject, Title = key };
 
     [Fact]
+    public async Task AResultNamingOneRecordTwice_SavesOneRow()
+    {
+        using var db = NewDb();
+        var store = new ProviderRecordStore(db);
+        var result = new MediaMetadata
+        {
+            Records = [MakeRec("r1", """{"a":1}"""), MakeRec("r1", """{"a":1}""")],
+            RecordRefs = [new RecordRef("r1", "release") { GroupKey = "g1" }],
+        };
+
+        await store.SaveFromResultAsync(P, result, default);
+
+        (await db.ProviderRecords.CountAsync()).Should().Be(1);
+        (await db.ProviderRecordVersions.CountAsync()).Should().Be(1);
+    }
+
+    [Fact]
     public async Task ANewRecord_IsHeld_WithOneVersion()
     {
         using var db = NewDb();
