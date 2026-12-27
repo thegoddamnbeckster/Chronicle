@@ -14,7 +14,7 @@ G3 verification pass) is unverified by this record and is listed in the last sec
 | FanEdit | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | . | ok | ok | ok | ok | ok | ok | . |
 | FanartTV | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | . | ok | ok | ok | ok | ok | ok | . |
 | FileScanner | ok | ok | ok | ok | . | . | . | . | ok | ok | ok | . | ok | . | . | ok | ok | ok | . | . | . |
-| GoogleBooks | ok | XX | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
+| GoogleBooks | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
 | Hardcover | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | . | ok | ok | ok | ok | ok | ok | . |
 | IGDB | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
 | IMDb | ok | ok | ok | ok | . | ok | ok | ok | ok | ok | ok | ok | ok | . | ok | ok | ok | ok | ok | . | . |
