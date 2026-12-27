@@ -93,6 +93,11 @@ $PluginMap = @{
         DllName = "Chronicle.Plugin.OpenLibrary.dll"
         OutDir  = Join-Path $PluginsDir "chronicle.plugin.openlibrary"
     }
+    "chronicle.plugin.googlebooks" = @{
+        Project = Join-Path (Split-Path $RepoRoot -Parent) "Chronicle.Plugin.GoogleBooks\Chronicle.Plugin.GoogleBooks.csproj"
+        DllName = "Chronicle.Plugin.GoogleBooks.dll"
+        OutDir  = Join-Path $PluginsDir "chronicle.plugin.googlebooks"
+    }
     "chronicle.plugin.deezer"      = @{
         Project = Join-Path (Split-Path $RepoRoot -Parent) "Chronicle.Plugin.Deezer\Chronicle.Plugin.Deezer.csproj"
         DllName = "Chronicle.Plugin.Deezer.dll"

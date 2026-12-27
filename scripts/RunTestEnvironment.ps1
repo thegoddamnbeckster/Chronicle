@@ -237,6 +237,11 @@ $PluginProjects = @(
         OutputDir  = Join-Path $PluginsDir "chronicle.plugin.openlibrary"
     },
     @{
+        Project    = Join-Path (Split-Path $RepoRoot -Parent) "Chronicle.Plugin.GoogleBooks\Chronicle.Plugin.GoogleBooks.csproj"
+        DllName    = "Chronicle.Plugin.GoogleBooks.dll"
+        OutputDir  = Join-Path $PluginsDir "chronicle.plugin.googlebooks"
+    },
+    @{
         Project    = Join-Path (Split-Path $RepoRoot -Parent) "Chronicle.Plugin.Wikipedia\Chronicle.Plugin.Wikipedia.csproj"
         DllName    = "Chronicle.Plugin.Wikipedia.dll"
         OutputDir  = Join-Path $PluginsDir "chronicle.plugin.wikipedia"

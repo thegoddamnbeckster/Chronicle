@@ -170,6 +170,15 @@
       ]
     },
     {
+      "plugin_id": "chronicle.plugin.googlebooks",
+      "github_repo": "thegoddamnbeckster/Chronicle.Plugin.GoogleBooks",
+      "tags": [
+        "books",
+        "audiobooks",
+        "metadata"
+      ]
+    },
+    {
       "plugin_id": "chronicle.plugin.simkl",
       "github_repo": "thegoddamnbeckster/Chronicle.Plugin.Simkl",
       "tags": [
