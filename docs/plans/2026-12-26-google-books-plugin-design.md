@@ -123,3 +123,10 @@ Statuses: D designed, B built (test or code), V verified in the running app, O o
   novels came first; fixed, tested, not rerun live) and "goblet of fire" (a partial title, listed low). 0.7 to 1.2 s.
 * The Google Books page for Dune showed no rating or stars, so the score is drawn plain.
 * Not verified: any screen in the running app (P rows, VP).
+
+## 10. 1.0.1, 2026-12-29
+
+* A series was searched as a book: the host sends a series' child names, not a child count. "Laundry Files" matched a
+  role-playing book. Series with books under them are now skipped; matches already made stay until Fix Match.
+* "Bellwether: (1996) - Bellwether" found the book and scored it 40, the label and year read as a subtitle. The title
+  is now taken from after the year. Both have tests that failed first. Not rerun live (the day's quota was used).
