@@ -102,6 +102,38 @@ function ScanProgressBanner({ progress }: ScanProgressBannerProps) {
   )
 }
 
+// ── Paused-tasks notice ───────────────────────────────────────────────────
+// Says at the top of the page what is holding other tasks back, so "Paused" never
+// has to be explained by unfolding a plugin's group.
+
+function PausedNotice({ tasks }: { tasks: BackgroundTask[] }) {
+  const byBlocker = new Map<string, BackgroundTask[]>()
+  for (const t of tasks) {
+    if (!t.waitingFor) continue
+    byBlocker.set(t.waitingFor, [...(byBlocker.get(t.waitingFor) ?? []), t])
+  }
+  if (byBlocker.size === 0) return null
+
+  return (
+    <div className={styles.pausedNotice} role="status">
+      {Array.from(byBlocker.entries()).map(([blocker, waiting]) => (
+        <div key={blocker}>
+          <p className={styles.pausedNoticeTitle}>
+            <span className={styles.progressSpinnerInline} />
+            {blocker} is running. {waiting.length === 1 ? '1 task is' : `${waiting.length} tasks are`} paused until it finishes,
+            and will carry on by {waiting.length === 1 ? 'itself' : 'themselves'}.
+          </p>
+          <ul className={styles.pausedNoticeList}>
+            {waiting.map(t => (
+              <li key={t.taskId}>{t.pluginName ? `${t.pluginName}: ` : ''}{t.displayName}</li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 // ── Enrichment status section ─────────────────────────────────────────────
 
 interface EnrichmentSectionProps {
@@ -316,6 +348,9 @@ return (
                         </span>
                       )
                     })()}
+                    {pluginFetchTasks.get(s.pluginId)?.waitingFor && (
+                      <span className={styles.waitingText}>waiting for {pluginFetchTasks.get(s.pluginId)!.waitingFor}</span>
+                    )}
                     <button
                       className={styles.runBtn}
                       onClick={() => onRunPlugin(s.pluginId)}
@@ -620,7 +655,7 @@ function TaskCard({ task, isRunning, isEditing, onRunNow, onEdit, onSave, onCanc
       )}
 
       {task.waitingFor && (
-        <p className={styles.taskDesc}>Paused until {task.waitingFor} is done: it has a higher priority and the two cannot share the database.</p>
+        <p className={styles.pausedReason}>Paused until {task.waitingFor} is done: it has a higher priority and the two cannot share the database.</p>
       )}
 
       <div className={styles.metaGrid}>
@@ -705,10 +740,12 @@ interface PluginTaskGroupProps {
   iconUrl: string | null | undefined
   /** The plugin's files changed without approval, so it was not loaded. */
   blocked?: boolean
+  /** One of its tasks is waiting for a higher-priority job. */
+  paused?: boolean
   children: React.ReactNode
 }
 
-function PluginTaskGroup({ foldKey, pluginName, iconUrl, blocked, children }: PluginTaskGroupProps) {
+function PluginTaskGroup({ foldKey, pluginName, iconUrl, blocked, paused, children }: PluginTaskGroupProps) {
   const storageKey = `chronicle_fold_${foldKey}`
   const [isOpen, setIsOpen] = useState<boolean>(() => {
     // Default: closed. Persist in localStorage.
@@ -732,6 +769,7 @@ function PluginTaskGroup({ foldKey, pluginName, iconUrl, blocked, children }: Pl
             Blocked due to unapproved file changes
           </span>
         )}
+        {paused && <span className={`${styles.badge} ${styles.paused} ${styles.groupBadge}`}>Paused</span>}
         <span className={`${styles.pluginGroupChevron} ${isOpen ? styles.pluginGroupChevronOpen : ''}`}>›</span>
       </button>
       {isOpen && <div className={styles.pluginGroupBody}>{children}</div>}
@@ -844,11 +882,11 @@ export default function BackgroundTasksPage() {
     return () => clearInterval(id)
   }, [anyEnrichmentRunning])
 
-  // Poll every 3s while any task is running
+  // Poll every 3s while any task is running, and slowly otherwise, so a job that starts on its
+  // schedule (and pauses others) shows up without reloading the page.
   useEffect(() => {
     const anyRunning = tasks.some(t => t.isRunning || runningIds.has(t.taskId))
-    if (!anyRunning) return
-    const id = setInterval(load, 3000)
+    const id = setInterval(load, anyRunning ? 3000 : 15000)
     return () => clearInterval(id)
   }, [tasks, runningIds, load])
 
@@ -953,6 +991,8 @@ export default function BackgroundTasksPage() {
     <div className={styles.page}>
       <h1 className={styles.title}>Background Tasks</h1>
 
+      <PausedNotice tasks={tasks} />
+
       {/* ── Enrichment Status — always at the top ────────────────────── */}
       <EnrichmentSection
         enrichmentRunning={enrichmentRunning}
@@ -1023,6 +1063,7 @@ export default function BackgroundTasksPage() {
                     pluginName={pluginName}
                     iconUrl={iconUrl}
                     blocked={groupTasks.some(t => !!t.pluginIntegrityBlockedAt)}
+                    paused={groupTasks.some(t => !!t.waitingFor)}
                   >
                     {groupTasks.map(task => (
                       <TaskCard

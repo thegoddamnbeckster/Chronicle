@@ -112,3 +112,43 @@ describe('BackgroundTasksPage -- enrichment started outside the scheduled task',
     expect(screen.getByText(/Paused until Fetch Missing Music Metadata is done/)).toBeInTheDocument()
   })
 })
+
+describe('BackgroundTasksPage -- tasks paused by a higher-priority job', () => {
+  const paused = () => [
+    task({ isRunning: true, waitingFor: 'Scheduled File Scan' }),
+    task({
+      taskId: 'chronicle.plugin.simkl:delta-sync', displayName: 'Delta Sync', pluginId: 'chronicle.plugin.simkl', pluginName: 'Simkl',
+      isRunning: true, waitingFor: 'Scheduled File Scan',
+    }),
+  ]
+
+  it('says at the top of the page what is running and which tasks wait for it, with nothing unfolded', async () => {
+    vi.mocked(enrichmentApi.getEnrichmentStats).mockResolvedValue([])
+    vi.mocked(tasksApi.getBackgroundTasks).mockResolvedValue(paused())
+    renderPage()
+
+    const notice = await screen.findByRole('status')
+    expect(notice).toHaveTextContent('Scheduled File Scan is running')
+    expect(notice).toHaveTextContent('2 tasks are paused until it finishes')
+    expect(notice).toHaveTextContent('Open Library: Fetch Missing Book Metadata')
+    expect(notice).toHaveTextContent('Simkl: Delta Sync')
+  })
+
+  it('names what a plugin waits for in the table, and marks its folded group', async () => {
+    vi.mocked(enrichmentApi.getEnrichmentStats).mockResolvedValue([STATS])
+    vi.mocked(tasksApi.getBackgroundTasks).mockResolvedValue(paused().slice(0, 1))
+    renderPage()
+
+    expect(await screen.findByText('waiting for Scheduled File Scan')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Open Library\s*Paused/ })).toBeInTheDocument()
+  })
+
+  it('says nothing when no task is waiting', async () => {
+    vi.mocked(enrichmentApi.getEnrichmentStats).mockResolvedValue([])
+    vi.mocked(tasksApi.getBackgroundTasks).mockResolvedValue([task({ isRunning: true })])
+    renderPage()
+
+    await screen.findByText('Open Library')
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+})
