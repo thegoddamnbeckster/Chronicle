@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { Fragment, useState, useEffect, useCallback, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import AdvancedToggle from '@/components/ui/AdvancedToggle'
 import {
@@ -304,7 +304,8 @@ return (
                   </td>
                 </tr>
               ) : (
-                <tr key={s.pluginId} className={styles.enrichRow}>
+                <Fragment key={s.pluginId}>
+                <tr className={`${styles.enrichRow} ${pluginFetchTasks.get(s.pluginId)?.waitingFor ? styles.enrichRowWaiting : ''}`}>
                   <td className={styles.enrichTd}>{s.pluginName}</td>
                   {(
                     [
@@ -348,9 +349,6 @@ return (
                         </span>
                       )
                     })()}
-                    {pluginFetchTasks.get(s.pluginId)?.waitingFor && (
-                      <span className={styles.waitingText}>waiting for {pluginFetchTasks.get(s.pluginId)!.waitingFor}</span>
-                    )}
                     <button
                       className={styles.runBtn}
                       onClick={() => onRunPlugin(s.pluginId)}
@@ -377,6 +375,15 @@ return (
                     </button>
                   </td>
                 </tr>
+                {/* Its own line under the values, so it never moves the counts or buttons. */}
+                {pluginFetchTasks.get(s.pluginId)?.waitingFor && (
+                  <tr className={styles.enrichRow}>
+                    <td colSpan={8} className={`${styles.enrichTd} ${styles.waitingCell}`}>
+                      waiting for {pluginFetchTasks.get(s.pluginId)!.waitingFor}
+                    </td>
+                  </tr>
+                )}
+                </Fragment>
               ))}
             </tbody>
           </table>

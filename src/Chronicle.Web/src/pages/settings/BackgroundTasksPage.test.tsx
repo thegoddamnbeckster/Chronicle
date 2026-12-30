@@ -139,7 +139,11 @@ describe('BackgroundTasksPage -- tasks paused by a higher-priority job', () => {
     vi.mocked(tasksApi.getBackgroundTasks).mockResolvedValue(paused().slice(0, 1))
     renderPage()
 
-    expect(await screen.findByText('waiting for Scheduled File Scan')).toBeInTheDocument()
+    const message = await screen.findByText('waiting for Scheduled File Scan')
+    // on its own line under the row's values, not squeezed in beside the buttons
+    const own = message.closest('tr')!
+    expect(own.querySelector('button')).toBeNull()
+    expect(own.previousElementSibling).toHaveTextContent('4,420')
     expect(screen.getByRole('button', { name: /Open Library\s*Paused/ })).toBeInTheDocument()
   })
 

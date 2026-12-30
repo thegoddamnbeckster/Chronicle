@@ -98,7 +98,6 @@
 .pausedNoticeTitle { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 600; }
 .pausedNoticeList { margin: 8px 0 0; padding-left: 1.4rem; font-size: 0.85rem; }
 .pausedReason { color: #f2c94c; font-weight: 600; font-size: 0.85rem; }
-.waitingText { color: #f2c94c; font-size: 0.8rem; margin-right: 6px; }
 .groupBadge { margin-left: 0.75rem; }
 
 .priorityControls { display: inline-flex; align-items: center; gap: 6px; }
@@ -413,6 +412,10 @@
 .enrichRow:not(:last-child) .enrichTd {
   border-bottom: 1px solid var(--border);
 }
+
+/* A paused plugin's row and the message under it read as one row. */
+.enrichRow.enrichRowWaiting .enrichTd { border-bottom: none; padding-bottom: 4px; }
+.enrichRow .enrichTd.waitingCell { padding-top: 0; color: #f2c94c; font-size: 0.8rem; }
 
 .enrichTd {
   padding: 10px 12px 10px 0;
