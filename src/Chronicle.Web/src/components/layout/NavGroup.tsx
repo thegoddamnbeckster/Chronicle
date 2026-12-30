@@ -46,7 +46,7 @@ export default function NavGroup({ label, storageKey, defaultOpen, containsPaths
         <span>{label}</span>
       </button>
       <div className={`${styles.children} ${open ? styles.childrenOpen : ''}`}>
-        {children}
+        <div className={styles.inner}>{children}</div>
       </div>
     </div>
   )

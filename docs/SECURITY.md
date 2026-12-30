@@ -389,6 +389,30 @@ PRAGMA key = 'user-master-password';
 
 ## Network Security
 
+### Network access rules
+
+**Settings -> System -> Network Access** (administrators). By default only devices on Chronicle's own network can
+connect (`local`); in a container, where Chronicle's own network is not yours, the default is `private`.
+
+| Entry | Matches |
+|---|---|
+| `local` | Chronicle's own network(s) |
+| `private` | Every private address |
+| `any` or `*` | Every address |
+| `192.168.1.25`, `2001:db8::25` | One address |
+| `192.168.1.0/24`, `2001:db8:1::/64` | A CIDR range |
+| `192.168.1.10-192.168.1.50`, `192.168.1.10-50` | First to last |
+| `192.168.1.*` | Wildcard (IPv4) |
+| `dads-phone.lan` | A name the network can look up |
+
+- This computer is always allowed; a block beats an allow; anything not allowed is refused (403 `NETWORK_NOT_ALLOWED`).
+- `X-Forwarded-For` is believed only from this computer (the bundled web server) or an address listed under
+  **Trusted proxies**. A reverse proxy on another machine must be listed there, or every visitor through it counts as the proxy.
+- Rules that would block the person saving them are not saved. To switch the rules off, set
+  `Security__NetworkAccessDisabled=true` and restart.
+- Services with their own listening port, such as the Audiobookshelf metadata bridge, have their own authentication
+  and are not covered.
+
 ### HTTPS/TLS
 
 **Reverse Proxy Setup (Recommended):**

@@ -579,6 +579,7 @@ namespace Chronicle.Tests.Integration
             var host = Host(more: b =>
             {
                 b.UseSetting("Security:TrustedProxies", "10.99.99.99");
+                b.UseSetting("Security:NetworkAccessDisabled", "true");   // the peer is not on this computer's network
                 b.ConfigureServices(s => s.AddTransient<Microsoft.AspNetCore.Hosting.IStartupFilter>(_ => new PeerAddressFilter("10.1.2.3")));
             });
             var client = host.CreateClient();
@@ -593,7 +594,10 @@ namespace Chronicle.Tests.Integration
         public async Task WithoutTrustedProxies_ASpoofedAddressIsShown_NextToTheRealPeer()
         {
             var host = Host(more: b =>
-                b.ConfigureServices(s => s.AddTransient<Microsoft.AspNetCore.Hosting.IStartupFilter>(_ => new PeerAddressFilter("10.1.2.3"))));
+            {
+                b.UseSetting("Security:NetworkAccessDisabled", "true");   // the peer is not on this computer's network
+                b.ConfigureServices(s => s.AddTransient<Microsoft.AspNetCore.Hosting.IStartupFilter>(_ => new PeerAddressFilter("10.1.2.3")));
+            });
             var client = host.CreateClient();
 
             await client.SendAsync(From("6.6.6.6", HttpMethod.Post, "/api/v1/auth/login", new { username = "spoofer2", password = "xxxxxxxx" }));

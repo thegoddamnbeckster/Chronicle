@@ -42,6 +42,7 @@ const PreferencesPage = lazy(() => import('@/pages/preferences/PreferencesPage')
 const MetadataAssignmentPage = lazy(() => import('@/pages/settings/MetadataAssignmentPage'))
 const FieldAliasesPage = lazy(() => import('@/pages/settings/FieldAliasesPage'))
 const DuplicatesPage = lazy(() => import('@/pages/settings/DuplicatesPage'))
+const NetworkAccessPage = lazy(() => import('@/pages/settings/NetworkAccessPage'))
 const UsersPage = lazy(() => import('@/pages/settings/UsersPage'))
 const ProfilePage = lazy(() => import('@/pages/settings/ProfilePage'))
 
@@ -122,6 +123,7 @@ export default function App() {
             that would just render a wall of 403s. */}
         <Route path="settings/users" element={<RequireAdmin><UsersPage /></RequireAdmin>} />
         <Route path="settings/profile" element={<ProfilePage />} />
+        <Route path="settings/network-access" element={<RequireAdmin><NetworkAccessPage /></RequireAdmin>} />
         <Route path="plugins" element={<PluginsPage />} />
         <Route path="getting-started" element={<RequireAdmin><GettingStartedPage /></RequireAdmin>} />
         <Route path="lists" element={<ListsPage />} />

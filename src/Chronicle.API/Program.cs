@@ -192,6 +192,7 @@ builder.Services.AddSingleton<ImportProgressService>();
 builder.Services.AddSingleton<OverrideResetProgressService>();
 // AssignmentConfigCache caches metadata_assignment.config from DB to avoid per-write DB hits.
 builder.Services.AddSingleton<AssignmentConfigCache>();
+builder.Services.AddSingleton<Chronicle.Services.Security.NetworkAccessService>();
 // FieldAliasCache caches metadata_field_aliases.config the same way.
 builder.Services.AddSingleton<FieldAliasCache>();
 builder.Services.AddScoped<Chronicle.Services.Scan.FolderSignalExtractor>();
@@ -655,6 +656,8 @@ else
                 "claim any address in the audit log and dodge per-address login throttling. Set it to your reverse " +
                 "proxy's address or network (for example 172.18.0.0/16 for Docker).");
 }
+// Before the forwarded headers: the access rules decide for themselves whose X-Forwarded-For to believe.
+app.UseMiddleware<Chronicle.API.NetworkAccessMiddleware>();
 app.UseForwardedHeaders(forwardedHeadersOptions);
 
 // Catch TaskCanceledException / OperationCanceledException caused by the client

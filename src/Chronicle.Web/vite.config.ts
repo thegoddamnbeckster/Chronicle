@@ -1,4 +1,4 @@
-import { defineConfig, createLogger } from 'vite'
+import { defineConfig, createLogger, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import path from 'path'
 import { readFileSync, existsSync } from 'fs'
@@ -45,9 +45,35 @@ logger.error = (msg, options) => {
   originalError(msg, options)
 }
 
+// The API applies the network access rules to everything it serves. This asks it about each device that requests the web
+// app itself, so a refused device does not get the pages either. An API that is down refuses nobody.
+const networkAccess = (): Plugin => {
+  const answers = new Map<string, { refused: boolean; at: number }>()
+  return {
+    name: 'chronicle-network-access',
+    configureServer(server) {
+      server.middlewares.use(async (req, res, next) => {
+        if (req.url?.startsWith('/api')) return next() // proxied, and checked by the API itself
+        const chain = [req.headers['x-forwarded-for'], req.socket.remoteAddress].filter(Boolean).join(', ')
+        let answer = answers.get(chain)
+        if (!answer || Date.now() - answer.at > 30_000) {
+          const refused = await fetch(`http://127.0.0.1:${ports.api}/api/health`, { headers: { 'x-forwarded-for': chain } })
+            .then(r => r.status === 403, () => false)
+          if (answers.size > 1000) answers.clear()
+          answer = { refused, at: Date.now() }
+          answers.set(chain, answer)
+        }
+        if (!answer.refused) return next()
+        res.statusCode = 403
+        res.end("This device's address is not allowed to connect to Chronicle.")
+      })
+    },
+  }
+}
+
 export default defineConfig({
   customLogger: logger,
-  plugins: [react()],
+  plugins: [networkAccess(), react()],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),

@@ -34,13 +34,19 @@
   transform: rotate(0deg); /* open: pointing down */
 }
 
+/* A grid row animates to the content's own height, so an open group is never cut off however long it is. */
 .children {
-  overflow: hidden;
-  max-height: 0;
-  transition: max-height 200ms ease;
-  padding-left: 12px;
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 200ms ease;
 }
 
 .childrenOpen {
-  max-height: 600px; /* large enough for nested nav groups */
+  grid-template-rows: 1fr;
+}
+
+.inner {
+  min-height: 0;
+  overflow: hidden;
+  padding-left: 12px;
 }
