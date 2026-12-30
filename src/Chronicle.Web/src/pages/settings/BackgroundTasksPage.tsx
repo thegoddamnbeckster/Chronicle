@@ -379,7 +379,10 @@ return (
                 {pluginFetchTasks.get(s.pluginId)?.waitingFor && (
                   <tr className={styles.enrichRow}>
                     <td colSpan={8} className={`${styles.enrichTd} ${styles.waitingCell}`}>
-                      waiting for {pluginFetchTasks.get(s.pluginId)!.waitingFor}
+                      <div className={styles.waitingBox}>
+                        <span className={styles.progressSpinnerInline} />
+                        Paused until {pluginFetchTasks.get(s.pluginId)!.waitingFor} finishes, and will carry on by itself.
+                      </div>
                     </td>
                   </tr>
                 )}

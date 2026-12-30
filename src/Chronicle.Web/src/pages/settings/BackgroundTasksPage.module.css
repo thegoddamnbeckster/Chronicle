@@ -415,7 +415,9 @@
 
 /* A paused plugin's row and the message under it read as one row. */
 .enrichRow.enrichRowWaiting .enrichTd { border-bottom: none; padding-bottom: 4px; }
-.enrichRow .enrichTd.waitingCell { padding-top: 0; color: #f2c94c; font-size: 0.8rem; }
+.enrichRow .enrichTd.waitingCell { padding-top: 0; padding-right: 0; }
+/* The same box as the notice at the top of the page. */
+.waitingBox { display: flex; align-items: center; gap: 8px; background: #4d3d12; color: #f2c94c; border-radius: 8px; padding: 8px 16px; font-weight: 600; }
 
 .enrichTd {
   padding: 10px 12px 10px 0;

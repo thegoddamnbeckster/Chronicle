@@ -139,7 +139,7 @@ describe('BackgroundTasksPage -- tasks paused by a higher-priority job', () => {
     vi.mocked(tasksApi.getBackgroundTasks).mockResolvedValue(paused().slice(0, 1))
     renderPage()
 
-    const message = await screen.findByText('waiting for Scheduled File Scan')
+    const message = await screen.findByText(/Paused until Scheduled File Scan finishes/)
     // on its own line under the row's values, not squeezed in beside the buttons
     const own = message.closest('tr')!
     expect(own.querySelector('button')).toBeNull()
